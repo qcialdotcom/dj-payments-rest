@@ -85,6 +85,7 @@ fallback_version = "0.1.dev0"
 
 [dependency-groups]
 dev = [
+    "dj-auth-rest>=0.3.0b1",
     "dj-database-url>=3.1.2",
     "django-cors-headers>=4.9.0",
     "gunicorn>=27.0.1",
