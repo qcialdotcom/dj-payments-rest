@@ -12,7 +12,9 @@ from .constants import INVALID_CURRENCY_CODE
 
 
 def validate_currency_code(currency: str) -> None:
-    if currency not in settings.SETTINGS.ALLOWED_CURRENCIES:
+    codes = [item["code"] for item in settings.SETTINGS.ALLOWED_CURRENCIES]
+
+    if currency not in codes:
         raise ValidationError(
             {
                 "detail": f"{INVALID_CURRENCY_CODE}: Currency '{currency}' is not supported."

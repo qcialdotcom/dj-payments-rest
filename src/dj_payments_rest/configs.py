@@ -46,7 +46,26 @@ class ImportDict(ObjDict):
 default_settings: dict[str, ObjDict] = {
     "SETTINGS": ObjDict(
         {
-            "ALLOWED_CURRENCIES": ["USD", "INR"],
+            "ALLOWED_CURRENCIES": [
+                {
+                    "code": "USD",
+                    "name": "United States Dollar",
+                    "symbol": "$",
+                    "minor_unit": "CENT",
+                    "subunit_per_unit": 100,
+                    "decimal_places": 2,
+                    "symbol_on_left": True,
+                },
+                {
+                    "code": "INR",
+                    "name": "Indian Rupee",
+                    "symbol": "₹",
+                    "minor_unit": "PAISE",
+                    "subunit_per_unit": 100,
+                    "decimal_places": 2,
+                    "symbol_on_left": True,
+                },
+            ],
         }
     ),
     "RAZORPAY": ObjDict(
