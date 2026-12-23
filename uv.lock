@@ -4,7 +4,8 @@ requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.15' and platform_python_implementation == 'PyPy'",
-    "python_full_version < '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 
 [[package]]
@@ -595,6 +596,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+razorpay = [
+    { name = "razorpay" },
+]
 typing = [
     { name = "django-stubs", extra = ["compatible-mypy"] },
     { name = "djangorestframework-stubs", extra = ["compatible-mypy"] },
@@ -606,6 +610,7 @@ dev = [
     { name = "dj-auth-rest" },
     { name = "dj-database-url" },
     { name = "django-cors-headers" },
+    { name = "google-auth" },
     { name = "gunicorn" },
     { name = "pytest" },
     { name = "pytest-django" },
@@ -621,14 +626,16 @@ requires-dist = [
     { name = "djangorestframework", specifier = ">=3.15" },
     { name = "djangorestframework-stubs", extras = ["compatible-mypy"], marker = "extra == 'typing'", specifier = ">=3.18.2" },
     { name = "mypy", marker = "extra == 'typing'", specifier = ">=2.4.1" },
+    { name = "razorpay", marker = "extra == 'razorpay'", specifier = ">=2.0.2" },
 ]
-provides-extras = ["typing"]
+provides-extras = ["typing", "razorpay"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "dj-auth-rest", specifier = ">=0.3.0b1" },
     { name = "dj-database-url", specifier = ">=3.1.2" },
     { name = "django-cors-headers", specifier = ">=4.9.0" },
+    { name = "google-auth", specifier = ">=2.63.7" },
     { name = "gunicorn", specifier = ">=27.0.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-django", specifier = ">=4.14.0" },
@@ -787,6 +794,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/86/24/15d0f368875e53fb02bf7475e8a8c9aec36dee5a3dcb23efc77f585f9eb6/encutils-1.0.0.tar.gz", hash = "sha256:38eca5af18cebabd8be43c17f14c9d3fbba83cc5f7ac8e3ab1c86e24c4b2b91a", size = 22831, upload-time = "2026-04-19T16:27:19.925Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/28/cb/27d1c167d7b6607316c0c4ec5869b256104eb2c9607f76ef2ffa10806d3e/encutils-1.0.0-py3-none-any.whl", hash = "sha256:605297da19a23d1b2da7d3b9bd75513acc979e9facf03aa7ec7ba04b5f567a79", size = 21231, upload-time = "2026-04-19T16:27:18.778Z" },
+]
+
+[[package]]
+name = "google-auth"
+version = "2.63.7"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "pyasn1-modules" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/26/2b/92aed12f9db3d91370db1d0b6245f13a98154a1606080fdf97c6cdca41dc/google_auth-2.63.7.tar.gz", hash = "sha256:98b2b03bdd951e643512e34d3da528c1a7af85d4d2fead61512c3f5a89a3b944", size = 450861, upload-time = "2026-12-15T19:15:48.526Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7a/f0/f735cbd6be62225e1ad0672eb96840dee2513dbe3ade2b69d69050abf0de/google_auth-2.63.7-py3-none-any.whl", hash = "sha256:f16b9bebc3ce358cbc1196d2ce052c8aad0742a0ab869ec07f85de586abb6058", size = 283441, upload-time = "2026-12-15T19:15:47.048Z" },
 ]
 
 [[package]]
@@ -1447,6 +1467,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/eb/d7/b00074526c27e4fb2076a4d8e749c9647b8124ca21b2429f9bb8d67e6db1/pyyaml-6.0.5-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:ac872f477d3bc86414a25276fa040f2845e90436b9d1ab1615a59e67435b88df", size = 846283, upload-time = "2026-12-15T00:32:37.545Z" },
     { url = "https://files.pythonhosted.org/packages/26/16/4ac78656daf5b8882e19d779e85039bc70869a01ef8d855f9c7caf9d0319/pyyaml-6.0.5-cp315-cp315t-win_amd64.whl", hash = "sha256:0ca525bb8f626a083c253ec7ce5ab1df26e9452055511fab49b936b080a012fd", size = 163718, upload-time = "2026-12-15T00:32:38.68Z" },
     { url = "https://files.pythonhosted.org/packages/bb/39/75ea031221bd3a4529c1004e500591678965377152abb2c6fd6a6d8cbf26/pyyaml-6.0.5-cp315-cp315t-win_arm64.whl", hash = "sha256:36eb9133875df9c67a76d2896f6ca8bfd02202e7b1b133ded8986c585e7a02a3", size = 157506, upload-time = "2026-12-15T00:32:39.681Z" },
+]
+
+[[package]]
+name = "razorpay"
+version = "2.0.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e4/15/7338b02ef94f80d63bb70fdc9282d6730a114ea5617bf99d3a7cc797732b/razorpay-2.0.2.tar.gz", hash = "sha256:3772e708fd3e5e56b7535461f86e13a14419488bce99d0b9cab66a50a0bd2b37", size = 199009, upload-time = "2026-12-18T04:53:05.485Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/73/c9/6a68aa140babaacee87c01100cfe291ceb093084d0bbb6b91641b92b7ad5/razorpay-2.0.2-py3-none-any.whl", hash = "sha256:a0353931a0d790bd041aa6e0d464479adb76fe10f7f3c36a8d031fb173179867", size = 177482, upload-time = "2026-12-18T04:53:04.554Z" },
 ]
 
 [[package]]

@@ -88,6 +88,7 @@ dev = [
     "dj-auth-rest>=0.3.0b1",
     "dj-database-url>=3.1.2",
     "django-cors-headers>=4.9.0",
+    "google-auth>=2.63.7",
     "gunicorn>=27.0.1",
     "pytest>=9.2.0",
     "pytest-django>=4.14.0",
@@ -101,6 +102,9 @@ typing = [
     "django-stubs[compatible-mypy]>=6.1.2",
     "djangorestframework-stubs[compatible-mypy]>=3.18.2",
     "mypy>=2.4.1",
+]
+razorpay = [
+    "razorpay>=2.0.2",
 ]
 
 [tool.mypy]
