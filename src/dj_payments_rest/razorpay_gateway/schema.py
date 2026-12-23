@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class RazorpayBaseSchema(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
 
 
 class RazorpayOrderSchema(RazorpayBaseSchema):
@@ -25,7 +25,7 @@ class RazorpayOrderSchema(RazorpayBaseSchema):
     offer_id: str | None = None
     status: str
     attempts: int
-    notes: list[Any] | dict[str, Any]
+    notes: dict[str, str] | None = None
     created_at: int
 
 
@@ -33,3 +33,17 @@ class RazorpayOrderResponseSchema(RazorpayBaseSchema):
     order_id: str
     amount_in_minor_units: int = Field(validation_alias="amount")
     currency: str
+
+
+class RazorpayErrorDetailSchema(RazorpayBaseSchema):
+    code: str
+    description: str
+    source: str
+    step: str
+    reason: str
+    metadata: dict[str, Any]
+    field: str | None = None
+
+
+class RazorpayErrorSchema(RazorpayBaseSchema):
+    error: RazorpayErrorDetailSchema
