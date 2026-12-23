@@ -1,0 +1,35 @@
+"""
+dj_payments_rest.razorpay_gateway.schema
+========================================
+
+Schema definitions for Razorpay API responses and requests.
+"""
+
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class RazorpayBaseSchema(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+
+class RazorpayOrderSchema(RazorpayBaseSchema):
+    id: str
+    entity: str
+    amount_in_minor_units: int = Field(validation_alias="amount")
+    amount_paid_in_minor_units: int = Field(validation_alias="amount_paid")
+    amount_due_in_minor_units: int = Field(validation_alias="amount_due")
+    currency: str
+    receipt: str | None = None
+    offer_id: str | None = None
+    status: str
+    attempts: int
+    notes: list[Any] | dict[str, Any]
+    created_at: int
+
+
+class RazorpayOrderResponseSchema(RazorpayBaseSchema):
+    order_id: str
+    amount_in_minor_units: int = Field(validation_alias="amount")
+    currency: str
