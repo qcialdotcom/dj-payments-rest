@@ -9,4 +9,9 @@ from django.apps import AppConfig
 
 
 class RazorpayGatewayConfig(AppConfig):
-    name = "razorpay_gateway"
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "dj_payments_rest.razorpay_gateway"
+    verbose_name = "Razorpay Payment Gateway"
+
+    def ready(self) -> None:
+        from . import checks  # noqa: F401

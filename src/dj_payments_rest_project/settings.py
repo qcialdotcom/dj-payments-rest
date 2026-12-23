@@ -135,6 +135,9 @@ _installed_apps = [
     "drf_spectacular",
     "rest_framework_simplejwt.token_blacklist",
     "dj_auth_rest.apps.DjAuthRestConfig",
+    # local apps
+    "dj_payments_rest.apps.DjPaymentsRestConfig",
+    "dj_payments_rest.razorpay_gateway.apps.RazorpayGatewayConfig",
     
 ]
 

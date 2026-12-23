@@ -2,12 +2,13 @@
 dj_payments_rest.apps
 =====================
 
-App configuration for dj_payments_rest.
+Application configuration for dj_payments_rest.
 """
-
 
 from django.apps import AppConfig
 
 
-class DjPaymentRestConfig(AppConfig):
-    name = "dj_payment_rest"
+class DjPaymentsRestConfig(AppConfig):
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "dj_payments_rest"
+    verbose_name = "Django Payments REST"
