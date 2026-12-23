@@ -1,0 +1,114 @@
+
+[project]
+name = "dj-payments-rest"
+dynamic = ["version"]
+
+authors = [{ name = "Qcial.Com", email = "contact@qcial.com" }]
+
+maintainers = [{ name = "Qcial.Com", email = "contact@qcial.com" }]
+
+description = "A payment integration framework for Django REST Framework, simplifying one-time payments, recurring subscriptions, and automated refunds across supported payment gateways."
+
+readme = "README.md"
+
+license = "MIT"
+license-files = ["LICENSE"]
+
+requires-python = ">=3.12"
+
+dependencies = [
+    "django>=6.0.0",
+    "djangorestframework>=3.15",
+]
+
+keywords = [
+    "django",
+    "django-rest-framework",
+    "drf",
+    "python",
+    "payments",
+    "payment-gateway",
+    "payment-integration",
+    "payment-processing",
+    "online-payments",
+    "one-time-payments",
+    "recurring-payments",
+    "subscription-management",
+    "recurring-billing",
+    "payment-subscriptions",
+    "stripe",
+    "razorpay",
+    "payment-api",
+    "checkout",
+    "transactions",
+    "automated-refunds",
+    "webhooks",
+    "billing",
+    "saas",
+    "fintech",
+]
+
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Framework :: Django",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Software Development :: Libraries",
+]
+
+[project.urls]
+Homepage = "https://QcialDotCom.github.io/dj-payments-rest/"
+Documentation = "https://QcialDotCom.github.io/dj-payments-rest/"
+Repository = "https://github.com/QcialDotCom/dj-payments-rest"
+Issues = "https://github.com/QcialDotCom/dj-payments-rest/issues/"
+Company = "https://qcial.com"
+
+[build-system]
+requires = ["setuptools>=68", "wheel", "setuptools-scm>=8"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["dj_payments_rest*"]
+exclude = ["dj_payments_rest_project*"]
+
+[tool.setuptools_scm]
+local_scheme = "no-local-version"
+fallback_version = "0.1.dev0"
+
+[dependency-groups]
+dev = [
+    "dj-database-url>=3.1.2",
+    "django-cors-headers>=4.9.0",
+    "gunicorn>=27.0.1",
+    "pytest>=9.2.0",
+    "pytest-django>=4.14.0",
+    "python-dotenv>=1.2.4",
+    "redis>=8.2.0",
+    "ruff>=0.17.6",
+]
+
+[project.optional-dependencies]
+typing = [
+    "django-stubs[compatible-mypy]>=6.1.2",
+    "djangorestframework-stubs[compatible-mypy]>=3.18.2",
+    "mypy>=2.4.1",
+]
+
+[tool.mypy]
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+
+[tool.django-stubs]
+django_settings_module = "dj_payments_rest_project.settings"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "dj_payments_rest_project.settings"
+python_files = ["test_*.py", "*_tests.py"]
+python_classes = ["Test*", "Post*"]
