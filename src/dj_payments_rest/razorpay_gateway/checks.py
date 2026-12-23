@@ -27,7 +27,7 @@ def check_razorpay_credentials(app_configs: Any, **kwargs: Any) -> list[CheckMes
             Error(
                 f"Razorpay configuration is missing: {', '.join(missing)}.",
                 hint="Configure the missing values inside DJ_PAYMENTS_REST['RAZORPAY'].",
-                id="dj_payments_rest.E001",
+                id="dj_payments_rest.razorpay_gateway.E001",
             )
         ]
 

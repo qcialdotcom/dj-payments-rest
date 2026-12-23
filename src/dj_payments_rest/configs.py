@@ -44,6 +44,11 @@ class ImportDict(ObjDict):
 
 
 default_settings: dict[str, ObjDict] = {
+    "SETTINGS": ObjDict(
+        {
+            "ALLOWED_CURRENCIES": ["USD", "INR"],
+        }
+    ),
     "RAZORPAY": ObjDict(
         {
             "RAZORPAY_KEY_ID": None,
