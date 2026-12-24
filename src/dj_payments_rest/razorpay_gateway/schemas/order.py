@@ -1,17 +1,15 @@
 """
-dj_payments_rest.razorpay_gateway.schema
-========================================
+dj_payments_rest.razorpay_gateway.schemas.order
+===============================================
 
 Schema definitions for Razorpay API responses and requests.
 """
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import Field, field_validator
 
-
-class RazorpayBaseSchema(BaseModel):
-    model_config = ConfigDict(extra="allow", populate_by_name=True)
+from .base import RazorpayBaseSchema
 
 
 class RazorpayOrderSchema(RazorpayBaseSchema):

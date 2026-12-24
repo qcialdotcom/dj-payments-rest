@@ -1,0 +1,255 @@
+"""
+dj_payments_rest.razorpay_gateway.services.order
+================================================
+
+Services for creating and verifying Razorpay orders and payments.
+"""
+
+
+import logging
+
+from pydantic import ValidationError as PydanticValidationError
+from razorpay.errors import (
+    BadRequestError,
+    GatewayError,
+    ServerError,
+    SignatureVerificationError,
+)
+
+from ...exceptions import (
+    PaymentError,
+    PaymentGatewayError,
+    PaymentGatewayUnavailableError,
+    PaymentRequestRejectedError,
+)
+from ...utils.currency import check_currency_and_amount_in_minor_unit
+from ..client import get_razorpay_client
+from ..schemas.order import RazorpayOrderSchema
+
+logger = logging.getLogger(__name__)
+
+
+def create_order(
+    amount_in_minor_unit: int,
+    currency: str,
+    receipt: str | None = None,
+    notes: dict[str, str] | None = None,
+) -> RazorpayOrderSchema:
+    """
+    Create a Razorpay order for the given amount and currency.
+
+    Args:
+        amount_in_minor_unit (int): The order amount in the smallest currency unit
+            (e.g., paise for INR, cents for USD).
+        currency (str): An uppercase 3-letter ISO 4217 code listed in
+            ALLOWED_CURRENCIES (e.g., "INR", "USD").
+        receipt (str, optional): Your receipt number. Should be unique, max 40
+            characters (not validated here). Omitted from the request if empty.
+        notes (dict[str, str], optional): Extra key-value data, max 15 pairs
+            (not validated here). Omitted from the request if empty.
+
+    Returns:
+        RazorpayOrderSchema: The created Razorpay order.
+
+    Raises:
+        InvalidPaymentDataError: If the currency is not supported, or the amount is
+            not a positive integer of at least the currency's minimum.
+        ImproperlyConfigured: If the Razorpay credentials are missing, or the
+            currency config is missing its minimum amount.
+        PaymentRequestRejectedError: If Razorpay rejects the request as invalid.
+        PaymentGatewayError: If Razorpay returns a gateway error, or a response
+            that does not match RazorpayOrderSchema.
+        PaymentGatewayUnavailableError: If Razorpay returns a server error.
+        PaymentError: If any other error occurs while creating the order,
+            including network failures.
+    """
+
+    check_currency_and_amount_in_minor_unit(currency, amount_in_minor_unit)
+
+    data = {
+        "amount": amount_in_minor_unit,
+        "currency": currency.upper(),
+    }
+
+    if receipt:
+        data["receipt"] = receipt
+
+    if notes:
+        data["notes"] = notes
+
+    client = get_razorpay_client()
+
+    try:
+        return RazorpayOrderSchema.model_validate(client.order.create(data=data))
+
+    except BadRequestError as e:
+        logger.exception(
+            "Razorpay rejected order creation (amount_in_minor_unit=%s, currency=%s, receipt=%s)",
+            amount_in_minor_unit,
+            currency,
+            receipt,
+        )
+        raise PaymentRequestRejectedError(
+            "Razorpay rejected the order request. Please check the order details."
+        ) from e
+
+    except GatewayError as e:
+        logger.exception(
+            "Razorpay gateway error during order creation (amount_in_minor_unit=%s, currency=%s, receipt=%s)",
+            amount_in_minor_unit,
+            currency,
+            receipt,
+        )
+        raise PaymentGatewayError(
+            "The payment gateway could not create the order. Please try again."
+        ) from e
+
+    except ServerError as e:
+        logger.exception(
+            "Razorpay server error during order creation (amount_in_minor_unit=%s, currency=%s, receipt=%s)",
+            amount_in_minor_unit,
+            currency,
+            receipt,
+        )
+        raise PaymentGatewayUnavailableError(
+            "Razorpay is temporarily unavailable. Please try again later."
+        ) from e
+
+    except PydanticValidationError as e:
+        logger.exception(
+            "Invalid Razorpay order response (amount_in_minor_unit=%s, currency=%s, receipt=%s)",
+            amount_in_minor_unit,
+            currency,
+            receipt,
+        )
+        raise PaymentGatewayError(
+            "Received an invalid response from Razorpay while creating the order."
+        ) from e
+
+    except Exception as e:
+        logger.exception(
+            "Unexpected error during Razorpay order creation (amount_in_minor_unit=%s, currency=%s, receipt=%s)",
+            amount_in_minor_unit,
+            currency,
+            receipt,
+        )
+        raise PaymentError(
+            "Something went wrong while creating the order. Please try again."
+        ) from e
+
+
+def verify_payment(
+    razorpay_order_id: str,
+    razorpay_payment_id: str,
+    razorpay_signature: str,
+    expected_amount_in_minor_unit: int,
+    expected_currency: str,
+) -> bool:
+    """
+    Verify a Razorpay payment against the expected order, amount and currency.
+
+    The signature is checked first. The payment is then fetched from Razorpay, and
+    its order ID, amount and currency must match the expected values. Its status
+    must be "captured".
+
+    Args:
+        razorpay_order_id (str): The Razorpay order ID.
+        razorpay_payment_id (str): The Razorpay payment ID.
+        razorpay_signature (str): The Razorpay payment signature.
+        expected_amount_in_minor_unit (int): The expected amount in the smallest
+            currency unit (e.g., paise for INR, cents for USD).
+        expected_currency (str): An uppercase 3-letter ISO 4217 code listed in
+            ALLOWED_CURRENCIES (e.g., "INR", "USD").
+
+    Returns:
+        bool: True if every check passes. False if the signature is invalid, any
+        check fails, or an error occurs during verification (including network and
+        Razorpay API errors). False therefore does not always mean that the
+        payment itself failed.
+
+    Raises:
+        InvalidPaymentDataError: If the currency is not supported, or the expected
+            amount is not a positive integer of at least the currency's minimum.
+        ImproperlyConfigured: If the Razorpay credentials are missing, or the
+            currency config is missing its minimum amount.
+    """
+
+    check_currency_and_amount_in_minor_unit(expected_currency, expected_amount_in_minor_unit)
+
+    client = get_razorpay_client()
+
+    try:
+        # Verify payment signature
+        client.utility.verify_payment_signature(
+            {
+                "razorpay_order_id": razorpay_order_id,
+                "razorpay_payment_id": razorpay_payment_id,
+                "razorpay_signature": razorpay_signature,
+            }
+        )
+
+        # Fetch payment details from Razorpay
+        payment = client.payment.fetch(razorpay_payment_id)
+
+        # Verify order ID
+        if payment.get("order_id") != razorpay_order_id:
+            logger.warning(
+                "Order ID mismatch (order_id=%s, payment_id=%s, expected_order_id=%s, received_order_id=%s)",
+                razorpay_order_id,
+                razorpay_payment_id,
+                razorpay_order_id,
+                payment.get("order_id"),
+            )
+            return False
+
+        # Verify amount (in minor unit)
+        if payment.get("amount") != expected_amount_in_minor_unit:
+            logger.warning(
+                "Amount mismatch (order_id=%s, payment_id=%s, expected_amount_in_minor_unit=%s, received_amount_in_minor_unit=%s)",
+                razorpay_order_id,
+                razorpay_payment_id,
+                expected_amount_in_minor_unit,
+                payment.get("amount"),
+            )
+            return False
+
+        # Verify currency
+        if payment.get("currency") != expected_currency.upper():
+            logger.warning(
+                "Currency mismatch (order_id=%s, payment_id=%s, expected_currency=%s, received_currency=%s)",
+                razorpay_order_id,
+                razorpay_payment_id,
+                expected_currency.upper(),
+                payment.get("currency"),
+            )
+            return False
+
+        # Verify payment status
+        if payment.get("status") != "captured":
+            logger.warning(
+                "Payment not captured (order_id=%s, payment_id=%s, expected_status=captured, received_status=%s)",
+                razorpay_order_id,
+                razorpay_payment_id,
+                payment.get("status"),
+            )
+            return False
+
+        return True
+
+    except SignatureVerificationError:
+        logger.exception(
+            "Payment signature verification failed (order_id=%s, payment_id=%s)",
+            razorpay_order_id,
+            razorpay_payment_id,
+        )
+        return False
+
+    except Exception:
+        logger.exception(
+            "Payment verification failed (order_id=%s, payment_id=%s, expected_amount_in_minor_unit=%s, expected_currency=%s)",
+            razorpay_order_id,
+            razorpay_payment_id,
+            expected_amount_in_minor_unit,
+            expected_currency,
+        )
+        return False

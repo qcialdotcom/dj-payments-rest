@@ -1,6 +1,6 @@
 """
-dj_payments_rest.razorpay_gateway.models
-========================================
+dj_payments_rest.razorpay_gateway.models.order
+==============================================
 
 Models for the Razorpay gateway integration.
 """
@@ -10,20 +10,20 @@ import uuid
 from django.contrib.auth import get_user_model
 from django.db import models
 
-from ..utils.currency import format_minor_to_major
-from ..validators import validate_currency_code
+from ...utils.currency import format_minor_to_major
+from ...validators import validate_currency_code
 
 User = get_user_model()
 
 
-class TransactionStatus(models.TextChoices):
+class OrderStatus(models.TextChoices):
     CREATED = "c", "Created"
     PAID = "p", "Paid"
     FAILED = "f", "Failed"
     REFUNDED = "r", "Refunded"
 
 
-class Transaction(models.Model):
+class Order(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
     user = models.ForeignKey(
@@ -31,7 +31,7 @@ class Transaction(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="transactions",
+        related_name="orders",
     )
     snapshot_email = models.EmailField(
         max_length=254,
@@ -53,8 +53,8 @@ class Transaction(models.Model):
 
     status = models.CharField(
         max_length=1,
-        choices=TransactionStatus.choices,
-        default=TransactionStatus.CREATED,
+        choices=OrderStatus.choices,
+        default=OrderStatus.CREATED,
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
