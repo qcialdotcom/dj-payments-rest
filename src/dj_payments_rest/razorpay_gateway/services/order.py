@@ -5,8 +5,8 @@ dj_payments_rest.razorpay_gateway.services.order
 Services for creating and verifying Razorpay orders and payments.
 """
 
-
 import logging
+from typing import Any
 
 from pydantic import ValidationError as PydanticValidationError
 from razorpay.errors import (
@@ -77,7 +77,7 @@ def create_order(
     if notes:
         data["notes"] = notes
 
-    client = get_razorpay_client()
+    client: Any = get_razorpay_client()
 
     try:
         return RazorpayOrderSchema.model_validate(client.order.create(data=data))
@@ -174,9 +174,11 @@ def verify_payment(
             currency config is missing its minimum amount.
     """
 
-    check_currency_and_amount_in_minor_unit(expected_currency, expected_amount_in_minor_unit)
+    check_currency_and_amount_in_minor_unit(
+        expected_currency, expected_amount_in_minor_unit
+    )
 
-    client = get_razorpay_client()
+    client: Any = get_razorpay_client()
 
     try:
         # Verify payment signature

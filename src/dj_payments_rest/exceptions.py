@@ -21,9 +21,9 @@ from .constants import (
 class PaymentError(Exception):
     """Base exception for all dj_payments_rest errors."""
 
-    status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
-    code = PAYMENT_ERROR
-    message = "Something went wrong while processing the payment."
+    status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR
+    code: str = PAYMENT_ERROR
+    message: str = "Something went wrong while processing the payment."
 
     def __init__(
         self,
