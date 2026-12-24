@@ -88,6 +88,28 @@ CORS_ALLOWED_ORIGIN_REGEXES = _cors_allowed_origin_regexes
 
 
 # ====================================
+# CSRF configuration
+# ====================================
+
+if DEBUG or TESTING:
+    _csrf_trusted_origins = [
+        "http://localhost",
+        "http://127.0.0.1",
+    ]
+else:
+    _csrf_trusted_origins_value = os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS")
+
+    if _csrf_trusted_origins_value:
+        _csrf_trusted_origins = [
+            origin.strip()
+            for origin in _csrf_trusted_origins_value.split(",")
+            if origin.strip()
+        ]
+
+CSRF_TRUSTED_ORIGINS = _csrf_trusted_origins
+
+
+# ====================================
 # Production security settings
 # ====================================
 
