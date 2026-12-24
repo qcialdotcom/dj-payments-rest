@@ -102,6 +102,10 @@ def verify_razorpay_payment(
     Raises:
         InvalidPaymentDataError: If the currency code is not supported or if the amount is not valid for the given currency.
         ImproperlyConfigured: If the Razorpay credentials are missing, or the matching currency config is missing "gateway_minimum_allowed_amount_in_minor_unit".
+        PaymentRequestRejectedError: If Razorpay rejects the verification request as invalid.
+        PaymentGatewayError: If Razorpay returns a gateway error during verification.
+        PaymentGatewayUnavailableError: If Razorpay returns a server error during verification.
+        PaymentError: If any other error occurs during verification, including network failures.
     """
 
     try:

@@ -172,6 +172,14 @@ def verify_payment(
             amount is not a positive integer of at least the currency's minimum.
         ImproperlyConfigured: If the Razorpay credentials are missing, or the
             currency config is missing its minimum amount.
+        PaymentRequestRejectedError: If Razorpay rejects the verification request
+            as invalid (BadRequestError).
+        PaymentGatewayError: If Razorpay returns a gateway error during verification
+            (GatewayError).
+        PaymentGatewayUnavailableError: If Razorpay returns a server error during
+            verification (ServerError).
+        PaymentError: If any other error occurs during verification, including
+            network failures.
     """
 
     check_currency_and_amount_in_minor_unit(
@@ -246,12 +254,42 @@ def verify_payment(
         )
         return False
 
-    except Exception:
+    except BadRequestError as e:
         logger.exception(
-            "Payment verification failed (order_id=%s, payment_id=%s, expected_amount_in_minor_unit=%s, expected_currency=%s)",
+            "Razorpay rejected payment verification (order_id=%s, payment_id=%s)",
             razorpay_order_id,
             razorpay_payment_id,
-            expected_amount_in_minor_unit,
-            expected_currency,
         )
-        return False
+        raise PaymentRequestRejectedError(
+            "Razorpay could not verify this payment because the request was invalid. Please check the payment details."
+        ) from e
+
+    except GatewayError as e:
+        logger.exception(
+            "Razorpay gateway error during payment verification (order_id=%s, payment_id=%s)",
+            razorpay_order_id,
+            razorpay_payment_id,
+        )
+        raise PaymentGatewayError(
+            "The payment gateway could not verify this payment. Please try again."
+        ) from e
+
+    except ServerError as e:
+        logger.exception(
+            "Razorpay server error during payment verification (order_id=%s, payment_id=%s)",
+            razorpay_order_id,
+            razorpay_payment_id,
+        )
+        raise PaymentGatewayUnavailableError(
+            "Razorpay is temporarily unavailable and could not verify this payment. Please try again later."
+        ) from e
+
+    except Exception as e:
+        logger.exception(
+            "Unexpected error during payment verification (order_id=%s, payment_id=%s)",
+            razorpay_order_id,
+            razorpay_payment_id,
+        )
+        raise PaymentError(
+            "Something went wrong while verifying the payment. Please try again."
+        ) from e
