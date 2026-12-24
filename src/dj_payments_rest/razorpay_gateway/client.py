@@ -12,22 +12,37 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 
 from ..configs import settings
 from ..constants import INVALID_CURRENCY_CODE
-from ..exceptions import (
-    InvalidPaymentDataError,
-)
+from ..exceptions import InvalidPaymentDataError
 from ..validators import validate_currency_code
 
 logger = logging.getLogger(__name__)
 
-client = razorpay.Client(
-    auth=(
-        settings.RAZORPAY.RAZORPAY_KEY_ID,
-        settings.RAZORPAY.RAZORPAY_KEY_SECRET,
+
+def get_razorpay_client() -> razorpay.Client:
+    razorpay_settings = settings.RAZORPAY
+
+    missing = [
+        name
+        for name in ("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET")
+        if not getattr(razorpay_settings, name, None)
+    ]
+
+    if missing:
+        message = f"Razorpay configuration is missing: {', '.join(missing)}."
+        logger.error(message)
+        raise ImproperlyConfigured(message)
+
+    return razorpay.Client(
+        auth=(
+            razorpay_settings.RAZORPAY_KEY_ID,
+            razorpay_settings.RAZORPAY_KEY_SECRET,
+        )
     )
-)
 
 
-def check_currency_and_get_minimum_amount_in_minor_unit(currency_code: str) -> int:
+def check_currency_and_get_minimum_amount_allowed_in_minor_unit(
+    currency_code: str,
+) -> int:
     """
     Check if the provided currency code is supported and return the minimum allowed amount in minor units.
 
