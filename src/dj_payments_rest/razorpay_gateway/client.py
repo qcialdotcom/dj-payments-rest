@@ -33,6 +33,18 @@ logger = logging.getLogger(__name__)
 
 
 def get_razorpay_client() -> razorpay.Client:
+    """
+    Build a Razorpay API client from the configured credentials.
+
+    A new client is created on every call.
+
+    Returns:
+        razorpay.Client: A client authenticated with RAZORPAY_KEY_ID and
+        RAZORPAY_KEY_SECRET.
+
+    Raises:
+        ImproperlyConfigured: If either credential is missing or empty.
+    """
     razorpay_settings = settings.RAZORPAY
 
     missing = [
@@ -58,17 +70,19 @@ def check_currency_and_get_minimum_amount_allowed_in_minor_unit(
     currency_code: str,
 ) -> int:
     """
-    Check if the provided currency code is supported and return the minimum allowed amount in minor units.
+    Validate a currency code and return its minimum allowed amount.
 
     Args:
-        currency_code (str): The 3-letter ISO 4217 currency code (e.g., "INR", "USD").
+        currency_code (str): An uppercase 3-letter ISO 4217 code listed in
+            ALLOWED_CURRENCIES (e.g., "INR", "USD"). Matching is case-sensitive.
 
     Returns:
-        int: The minimum allowed amount in minor units for the specified currency.
+        int: The gateway's minimum allowed amount for the currency, in minor units.
 
     Raises:
         InvalidPaymentDataError: If the currency code is not supported.
-        ImproperlyConfigured: If a currency config is missing a required key.
+        ImproperlyConfigured: If the matching currency config is missing
+            "gateway_minimum_allowed_amount_in_minor_unit".
     """
     try:
         validate_currency_code(currency_code)
@@ -102,13 +116,19 @@ def check_amount_in_minor_unit_is_valid(
     expected_currency: str,
 ) -> None:
     """
+    Validate that an amount is a positive integer and meets the minimum.
+
     Args:
-        amount_in_minor_unit (int): The amount in the smallest currency unit (e.g., paise for INR, cents for USD).
-        minimum_amount_in_minor_unit (int): The minimum allowed amount in the smallest currency unit for the specified currency.
-        expected_currency (str): The expected 3-letter ISO 4217 currency code (e.g., "INR", "USD").
+        amount_in_minor_unit (int): The amount in the smallest currency unit
+            (e.g., paise for INR, cents for USD).
+        minimum_amount_in_minor_unit (int): The minimum allowed amount for the
+            currency, in minor units.
+        expected_currency (str): The 3-letter ISO 4217 currency code. Used only
+            for logging.
 
     Raises:
-        InvalidPaymentDataError: if  ammount_in_minor_unit is not a positive integer or if it is less than the minimum allowed amount for the specified currency.
+        InvalidPaymentDataError: If the amount is not an integer, is not positive,
+            or is less than the minimum allowed amount.
     """
     if (
         not isinstance(amount_in_minor_unit, int)
@@ -134,24 +154,32 @@ def create_order(
     notes: dict[str, str] | None = None,
 ) -> RazorpayOrderSchema:
     """
-    Create a Razorpay order with the specified amount and currency.
+    Create a Razorpay order for the given amount and currency.
 
     Args:
-        amount (int): The amount for the order in the smallest currency unit (e.g., paise for INR, cents for USD etc.).
-        currency (str): The currency code (e.g., 'INR', 'USD' etc.).
-        receipt (str, optional): Your receipt number. Unique, max 40 characters.
-        notes (dict[str, str], optional): Extra key-value data, max 15 pairs.
+        amount_in_minor_unit (int): The order amount in the smallest currency unit
+            (e.g., paise for INR, cents for USD).
+        currency (str): An uppercase 3-letter ISO 4217 code listed in
+            ALLOWED_CURRENCIES (e.g., "INR", "USD").
+        receipt (str, optional): Your receipt number. Should be unique, max 40
+            characters (not validated here). Omitted from the request if empty.
+        notes (dict[str, str], optional): Extra key-value data, max 15 pairs
+            (not validated here). Omitted from the request if empty.
 
     Returns:
-        RazorpayOrderSchema: The created Razorpay order details.
+        RazorpayOrderSchema: The created Razorpay order.
 
     Raises:
-        InvalidPaymentDataError: If the amount is not a positive integer or if the currency is not supported.
-        ImproperlyConfigured: If the Razorpay API keys and "ALLOWED_CURRENCIES" are not properly configured.
-        PaymentRequestRejectedError: If the request sent to Razorpay is invalid.
-        PaymentGatewayError: If Razorpay returns a gateway error or an invalid response.
-        PaymentGatewayUnavailableError: If Razorpay has a server error.
-        PaymentError: If an unexpected error occurs.
+        InvalidPaymentDataError: If the currency is not supported, or the amount is
+            not a positive integer of at least the currency's minimum.
+        ImproperlyConfigured: If the Razorpay credentials are missing, or the
+            currency config is missing its minimum amount.
+        PaymentRequestRejectedError: If Razorpay rejects the request as invalid.
+        PaymentGatewayError: If Razorpay returns a gateway error, or a response
+            that does not match RazorpayOrderSchema.
+        PaymentGatewayUnavailableError: If Razorpay returns a server error.
+        PaymentError: If any other error occurs while creating the order,
+            including network failures.
     """
 
     minimum_amount_in_minor_unit = (
@@ -244,21 +272,32 @@ def verify_payment(
     expected_currency: str,
 ) -> bool:
     """
-    Verify the payment details received from Razorpay.
+    Verify a Razorpay payment against the expected order, amount and currency.
+
+    The signature is checked first. The payment is then fetched from Razorpay, and
+    its order ID, amount and currency must match the expected values. Its status
+    must be "captured".
 
     Args:
         razorpay_order_id (str): The Razorpay order ID.
         razorpay_payment_id (str): The Razorpay payment ID.
         razorpay_signature (str): The Razorpay payment signature.
-        expected_amount_in_minor_unit (int): The expected payment amount in the smallest currency unit (e.g., paise for INR, cents for USD).
-        expected_currency (str): The expected 3-letter ISO 4217 currency code (e.g., "INR", "USD").
+        expected_amount_in_minor_unit (int): The expected amount in the smallest
+            currency unit (e.g., paise for INR, cents for USD).
+        expected_currency (str): An uppercase 3-letter ISO 4217 code listed in
+            ALLOWED_CURRENCIES (e.g., "INR", "USD").
 
     Returns:
-        bool: True if the payment is verified successfully, False otherwise.
+        bool: True if every check passes. False if the signature is invalid, any
+        check fails, or an error occurs during verification (including network and
+        Razorpay API errors). False therefore does not always mean that the
+        payment itself failed.
 
     Raises:
-        InvalidPaymentDataError: If the expected_amount_in_minor_unit is not a positive integer or if the expected_currency is not supported.
-        ImproperlyConfigured: If the Razorpay API keys and "ALLOWED_CURRENCIES" are not properly configured.
+        InvalidPaymentDataError: If the currency is not supported, or the expected
+            amount is not a positive integer of at least the currency's minimum.
+        ImproperlyConfigured: If the Razorpay credentials are missing, or the
+            currency config is missing its minimum amount.
     """
 
     minimum_amount_in_minor_unit = (
