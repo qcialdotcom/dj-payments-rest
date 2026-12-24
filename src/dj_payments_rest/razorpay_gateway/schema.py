@@ -7,7 +7,7 @@ Schema definitions for Razorpay API responses and requests.
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class RazorpayBaseSchema(BaseModel):
@@ -25,8 +25,14 @@ class RazorpayOrderSchema(RazorpayBaseSchema):
     offer_id: str | None = None
     status: str
     attempts: int
-    notes: dict[str, str] | None = None
+    notes: dict[str, str] = Field(default_factory=dict)
     created_at: int
+
+    @field_validator("notes", mode="before")
+    @classmethod
+    def normalize_empty_notes(cls, value: Any) -> Any:
+        """Razorpay sends empty notes as [], so turn that (or null) into {}."""
+        return {} if value in (None, []) else value
 
 
 class RazorpayOrderResponseSchema(RazorpayBaseSchema):
