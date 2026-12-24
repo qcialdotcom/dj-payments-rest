@@ -15,6 +15,11 @@ from ...utils.currency import check_currency_and_amount_in_minor_unit
 from ..models.order import Order, OrderStatus
 from ..schemas.order import RazorpayOrderResponseSchema
 from ..services.order import create_order, verify_payment
+from ..signals import (
+    order_created,
+    order_verification_failed,
+    order_verified_successfully,
+)
 
 
 def create_razorpay_order(
@@ -74,6 +79,8 @@ def create_razorpay_order(
             extra_data=extra_data or {},
         )
 
+    order_created.send_robust(sender=Order, user=user, order_id=razorpay_order.id)
+
     return RazorpayOrderResponseSchema(
         order_id=razorpay_order.id,
         amount=razorpay_order.amount_in_minor_unit,
@@ -127,6 +134,10 @@ def verify_razorpay_payment(
                 order_obj.status = OrderStatus.FAILED
                 order_obj.save()
 
+        order_verification_failed.send_robust(
+            sender=Order, user=user, order_id=razorpay_order_id
+        )
+
         return False
 
     try:
@@ -140,5 +151,9 @@ def verify_razorpay_payment(
             order_obj.save()
     except ValidationError:
         return False
+
+    order_verified_successfully.send_robust(
+        sender=Order, user=user, order_id=razorpay_order_id
+    )
 
     return True
