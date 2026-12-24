@@ -55,6 +55,7 @@ default_settings: dict[str, ObjDict] = {
                     "subunit_per_unit": 100,
                     "decimal_places": 2,
                     "symbol_on_left": True,
+                    "gateway_minimum_allowed_amount_in_minor_unit": 1,
                 },
                 {
                     "code": "INR",
@@ -64,6 +65,7 @@ default_settings: dict[str, ObjDict] = {
                     "subunit_per_unit": 100,
                     "decimal_places": 2,
                     "symbol_on_left": True,
+                    "gateway_minimum_allowed_amount_in_minor_unit": 100,
                 },
             ],
         }

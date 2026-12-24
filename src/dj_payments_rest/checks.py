@@ -23,6 +23,7 @@ def check_currency_keys(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
         "subunit_per_unit",
         "decimal_places",
         "symbol_on_left",
+        "gateway_minimum_allowed_amount_in_minor_unit",
     }
     errors = []
 
@@ -170,6 +171,29 @@ def check_currency_symbol_on_left(
                         f"'symbol_on_left' must be True or False: {on_left!r}",
                         hint="Use True or False without quotes.",
                         id="dj_payments_rest.E008",
+                    )
+                )
+
+    return errors
+
+@register("dj_payments_rest")
+def check_currency_gateway_minimum_amount(
+    app_configs: Any, **kwargs: Any
+) -> list[CheckMessage]:
+    errors = []
+
+    for currency in settings.SETTINGS.ALLOWED_CURRENCIES:
+        if (
+            isinstance(currency, dict)
+            and "gateway_minimum_allowed_amount_in_minor_unit" in currency
+        ):
+            minimum = currency["gateway_minimum_allowed_amount_in_minor_unit"]
+            if type(minimum) is not int or minimum <= 0:
+                errors.append(
+                    Error(
+                        f"'gateway_minimum_allowed_amount_in_minor_unit' must be a positive integer: {minimum!r}",
+                        hint="Set 'gateway_minimum_allowed_amount_in_minor_unit' to an integer greater than 0, e.g. 100.",
+                        id="dj_payments_rest.E009",
                     )
                 )
 
