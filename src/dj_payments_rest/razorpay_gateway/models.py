@@ -42,7 +42,7 @@ class Transaction(models.Model):
     payment_id = models.CharField(max_length=200, null=True, blank=True, unique=True)
     signature = models.CharField(max_length=500, null=True, blank=True, unique=True)
 
-    amount_in_minor_units = models.PositiveBigIntegerField(
+    amount_in_minor_unit = models.PositiveBigIntegerField(
         help_text="Payment amount in the smallest currency unit (e.g., paise for INR, cents for USD). Examples: INR 100.50 = 10050 (paise), USD 100.50 = 10050 (cents)."
     )
     currency = models.CharField(
@@ -75,5 +75,5 @@ class Transaction(models.Model):
 
     def __str__(self):
         email = self.user.email if self.user else self.snapshot_email
-        amount = format_minor_to_major(self.amount_in_minor_units, self.currency)
+        amount = format_minor_to_major(self.amount_in_minor_unit, self.currency)
         return f"{self.payment_id} - {email} ({amount})"
