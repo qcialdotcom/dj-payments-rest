@@ -161,6 +161,7 @@ _middleware = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "dj_auth_rest.middleware.AdminLoginRateLimitAndEmailTwoFactorAuthMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "dj_payments_rest.middleware.PaymentErrorMiddleware",
 ]
 
 if DEBUG or TESTING:

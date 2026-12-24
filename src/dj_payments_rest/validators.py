@@ -5,7 +5,7 @@ dj_payments_rest.validators
 Validators for the dj_payments_rest package.
 """
 
-from rest_framework.exceptions import ValidationError
+from django.core.exceptions import ValidationError
 
 from .configs import settings
 from .constants import INVALID_CURRENCY_CODE
