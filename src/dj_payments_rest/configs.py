@@ -74,6 +74,7 @@ default_settings: dict[str, ObjDict] = {
         {
             "RAZORPAY_KEY_ID": None,
             "RAZORPAY_KEY_SECRET": None,
+            "RAZORPAY_WEBHOOK_SECRET": None,
         }
     ),
 }
