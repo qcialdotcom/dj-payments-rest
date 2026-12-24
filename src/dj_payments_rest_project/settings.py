@@ -138,7 +138,6 @@ _installed_apps = [
     # local apps
     "dj_payments_rest.apps.DjPaymentsRestConfig",
     "dj_payments_rest.razorpay_gateway.apps.RazorpayGatewayConfig",
-    
 ]
 
 if DEBUG or TESTING:
@@ -533,4 +532,15 @@ LOGGING = {
         "handlers": ["main"],
         "level": "INFO",
     },
+}
+
+# ====================================
+# Dj Payments REST app settings
+# ====================================
+
+DJ_PAYMENTS_REST = {
+    "RAZORPAY": {
+        "RAZORPAY_KEY_ID": os.getenv("DJANGO_RAZORPAY_KEY_ID"),
+        "RAZORPAY_KEY_SECRET": os.getenv("DJANGO_RAZORPAY_KEY_SECRET"),
+    }
 }
