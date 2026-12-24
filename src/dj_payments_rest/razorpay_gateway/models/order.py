@@ -51,6 +51,19 @@ class Order(models.Model):
         help_text="ISO 4217 currency code (e.g., INR, USD, EUR).",
     )
 
+    receipt = models.CharField(
+        max_length=200,
+        null=True,
+        blank=True,
+        help_text="Optional receipt identifier for the order.",
+    )
+
+    notes = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Optional key-value pairs for additional order information.",
+    )
+
     status = models.CharField(
         max_length=1,
         choices=OrderStatus.choices,
@@ -59,6 +72,12 @@ class Order(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    extra_data = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Optional field to store any additional data related to the order.",
+    )
 
     class Meta:
         ordering = ("-created_at",)
@@ -74,6 +93,9 @@ class Order(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        email = self.user.email if self.user else self.snapshot_email
+        if self.user and hasattr(self.user, "email"):
+            email = self.user.email
+        else:
+            email = self.snapshot_email
         amount = format_minor_to_major(self.amount_in_minor_unit, self.currency)
         return f"{self.payment_id} - {email} ({amount})"
