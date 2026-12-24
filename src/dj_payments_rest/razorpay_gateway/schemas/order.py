@@ -38,16 +38,3 @@ class RazorpayOrderResponseSchema(RazorpayBaseSchema):
     amount_in_minor_unit: int = Field(validation_alias="amount")
     currency: str
 
-
-class RazorpayErrorDetailSchema(RazorpayBaseSchema):
-    code: str
-    description: str
-    source: str
-    step: str
-    reason: str
-    metadata: dict[str, Any]
-    field: str | None = None
-
-
-class RazorpayErrorSchema(RazorpayBaseSchema):
-    error: RazorpayErrorDetailSchema
