@@ -68,9 +68,15 @@ ALLOWED_HOSTS = _allowed_hosts
 # ====================================
 
 if DEBUG or TESTING:
+    _extra_allowed_origins = os.getenv("DJANGO_CORS_ALLOWED_ORIGIN_REGEXES", "")
     _cors_allowed_origin_regexes = [
         r"^http://localhost:\d+$",
         r"^http://127\.0\.0\.1:\d+$",
+        *[
+            origin.strip()
+            for origin in _extra_allowed_origins.split(",")
+            if origin.strip()
+        ],
     ]
 else:
     _allowed_origins_value = os.getenv("DJANGO_CORS_ALLOWED_ORIGIN_REGEXES")
