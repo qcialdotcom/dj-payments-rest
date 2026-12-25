@@ -9,7 +9,6 @@ import logging
 from typing import Any
 
 from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
 from django.db import transaction
 from pydantic import ValidationError as PydanticValidationError
 from razorpay.errors import (
@@ -386,7 +385,9 @@ def complete_checkout(
         razorpay_signature (str): The Razorpay payment signature.
 
     Returns:
-        bool: True if the payment is verified and the transaction is updated successfully, False otherwise.
+        bool: True if the payment is verified and the order is PAID. False if the
+        order does not exist for this user, verification fails, or the order has
+        been refunded.
 
     Raises:
         InvalidPaymentDataError: If the currency code is not supported or if the amount is not valid for the given currency.
@@ -412,30 +413,36 @@ def complete_checkout(
 
     if not is_verified:
         with transaction.atomic():
+            # re-read with a lock: the webhook may have changed the status
+            order_obj = Order.objects.select_for_update().get(pk=order_obj.pk)
             if order_obj.status == OrderStatus.CREATED:
                 order_obj.status = OrderStatus.FAILED
                 order_obj.save()
-
-        order_verification_failed.send_robust(
-            sender=Order, user=user, order_id=razorpay_order_id
-        )
+                order_verification_failed.send_robust(
+                    sender=Order, user=user, order_id=razorpay_order_id
+                )
 
         return False
 
-    try:
-        with transaction.atomic():
-            order_obj = Order.objects.select_for_update().get(pk=order_obj.pk)
-            if order_obj.status != OrderStatus.CREATED:
-                return False
-            order_obj.payment_id = razorpay_payment_id
-            order_obj.signature = razorpay_signature
-            order_obj.status = OrderStatus.PAID
+    with transaction.atomic():
+        order_obj = Order.objects.select_for_update().get(pk=order_obj.pk)
+
+        if order_obj.status != OrderStatus.REFUNDED:
+            # if payment_id is already set means the webhook has already processed this payment
+            first_completion = order_obj.payment_id is None
+            if first_completion:
+                order_obj.payment_id = razorpay_payment_id
+                order_obj.status = OrderStatus.PAID
+
+            # check if the payment_id matches the one in the webhook, if so update the signature
+            if order_obj.payment_id == razorpay_payment_id:
+                order_obj.signature = razorpay_signature
+
             order_obj.save()
-    except ValidationError:
-        return False
 
-    order_verified_successfully.send_robust(
-        sender=Order, user=user, order_id=razorpay_order_id
-    )
+            if first_completion:
+                order_verified_successfully.send_robust(
+                    sender=Order, user=user, order_id=razorpay_order_id
+                )
 
-    return True
+    return order_obj.status == OrderStatus.PAID

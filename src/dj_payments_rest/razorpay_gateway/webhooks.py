@@ -11,6 +11,7 @@ from http import HTTPStatus
 from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
+from django.db import transaction
 from django.http import JsonResponse
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -30,6 +31,8 @@ from ..exceptions import (
     PaymentRequestRejectedError,
 )
 from .client import get_razorpay_client
+from .models.order import Order, OrderStatus
+from .signals import order_verification_failed, order_verified_successfully
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +70,7 @@ class RazorpayWebhookView(View):
                 - 400 Bad Request: The body is not valid UTF-8 or JSON, the
                   signature header is missing, the signature is invalid, or
                   the event type is not supported.
+                - 404 Not Found: The order does not exist.
 
         Raises:
             ImproperlyConfigured: If a Razorpay credential is missing or empty.
@@ -184,11 +188,9 @@ class RazorpayWebhookView(View):
             KeyError: If the expected keys are not present in the payload_dict.
         """
         if event_type == "payment.captured":
-            # TODO: Implement the logic to handle payment captured events.
-            pass
+            return self.handle_payment_captured(payload_dict)
         if event_type == "payment.failed":
-            # TODO: Implement the logic to handle payment failed events.
-            pass
+            return self.handle_payment_failed(payload_dict)
         return self.handle_unknown_event(event_type, payload_dict)
 
     def handle_unknown_event(self, event_type: str, payload_dict: dict) -> JsonResponse:
@@ -198,3 +200,98 @@ class RazorpayWebhookView(View):
             {"error": f"Unhandled event type: {event_type}"},
             status=HTTPStatus.BAD_REQUEST,
         )
+
+    def handle_payment_captured(self, payload_dict: dict) -> JsonResponse:
+        """
+        Handle the "payment.captured" event.
+
+        Args:
+            payload_dict (dict): The webhook payload received from Razorpay.
+
+        Returns:
+            JsonResponse: 200 OK on successful handling, or 404 Not Found if
+            the order does not exist.
+        """
+        payment = payload_dict["payload"]["payment"]["entity"]
+        order_id = payment.get("order_id")
+        payment_id = payment.get("id")
+        amount_in_minor_unit = payment.get("amount")
+        currency = payment.get("currency")
+        logger.info(
+            "Razorpay payment captured (order_id=%s, payment_id=%s, amount_in_minor_unit=%s, currency=%s)",
+            order_id,
+            payment_id,
+            amount_in_minor_unit,
+            currency,
+        )
+
+        with transaction.atomic():
+            try:
+                order = Order.objects.select_for_update().get(order_id=order_id)
+            except Order.DoesNotExist:
+                logger.warning("Order not found (order_id=%s)", order_id)
+                return JsonResponse(
+                    {"error": "Order not found"}, status=HTTPStatus.NOT_FOUND
+                )
+
+            if (
+                order.amount_in_minor_unit == amount_in_minor_unit
+                and order.currency == currency
+                # FAILED is allowed: a retry on the same order can succeed
+                and order.status in (OrderStatus.CREATED, OrderStatus.FAILED)
+            ):
+                order.payment_id = payment_id
+                order.status = OrderStatus.PAID
+                order.save()
+                order_verified_successfully.send_robust(
+                    sender=Order, user=order.user, order_id=order_id
+                )
+
+        return JsonResponse({"message": "Payment captured"}, status=HTTPStatus.OK)
+
+    def handle_payment_failed(self, payload_dict: dict) -> JsonResponse:
+        """
+        Handle the "payment.failed" event.
+
+        Args:
+            payload_dict (dict): The webhook payload received from Razorpay.
+
+        Returns:
+            JsonResponse: 200 OK on successful handling, or 404 Not Found if
+            the order does not exist.
+        """
+        payment = payload_dict["payload"]["payment"]["entity"]
+        order_id = payment.get("order_id")
+        payment_id = payment.get("id")
+        amount_in_minor_unit = payment.get("amount")
+        currency = payment.get("currency")
+        logger.info(
+            "Razorpay payment failed (order_id=%s, payment_id=%s, amount_in_minor_unit=%s, currency=%s)",
+            order_id,
+            payment_id,
+            amount_in_minor_unit,
+            currency,
+        )
+
+        with transaction.atomic():
+            try:
+                order = Order.objects.select_for_update().get(order_id=order_id)
+            except Order.DoesNotExist:
+                logger.warning("Order not found (order_id=%s)", order_id)
+                return JsonResponse(
+                    {"error": "Order not found"}, status=HTTPStatus.NOT_FOUND
+                )
+
+            if (
+                order.amount_in_minor_unit == amount_in_minor_unit
+                and order.currency == currency
+                # never overwrite PAID or REFUNDED
+                and order.status == OrderStatus.CREATED
+            ):
+                order.status = OrderStatus.FAILED
+                order.save()
+                order_verification_failed.send_robust(
+                    sender=Order, user=order.user, order_id=order_id
+                )
+
+        return JsonResponse({"message": "Payment failed"}, status=HTTPStatus.OK)
