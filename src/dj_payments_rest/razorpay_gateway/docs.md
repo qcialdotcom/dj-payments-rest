@@ -25,4 +25,5 @@
 ## 5. Webhooks
 
 - Setup and edit payment webhooks: https://razorpay.com/docs/webhooks/setup-edit-payments
+- Webhook events: https://razorpay.com/docs/webhooks/all
 - Python SDK (Webhooks): https://github.com/razorpay/razorpay-python/blob/master/documents/webhook.md
