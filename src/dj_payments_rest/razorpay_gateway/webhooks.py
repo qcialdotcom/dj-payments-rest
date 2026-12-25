@@ -54,6 +54,53 @@ class RazorpayWebhookView(View):
             {"error": "Invalid request method"}, status=HTTPStatus.METHOD_NOT_ALLOWED
         )
 
+    def post(self, request, *args, **kwargs):
+        """
+        Handle Razorpay webhook POST requests.
+
+        Args:
+            request (HttpRequest): The webhook request sent by Razorpay.
+
+        Returns:
+            JsonResponse: One of the following:
+                - 200 OK: A supported event was received.
+                - 400 Bad Request: The body is not valid UTF-8 or JSON, the
+                  signature header is missing, the signature is invalid, or
+                  the event type is not supported.
+
+        Raises:
+            ImproperlyConfigured: If a Razorpay credential is missing or empty.
+            PaymentRequestRejectedError: If Razorpay rejects the verification request.
+            PaymentGatewayError: If a gateway error occurs during verification.
+            PaymentGatewayUnavailableError: If Razorpay is unavailable during verification.
+            PaymentError: If verification fails unexpectedly.
+        """
+        self.check()
+
+        try:
+            payload = request.body.decode("utf-8")
+            sig_header = request.META["HTTP_X_RAZORPAY_SIGNATURE"]
+            payload_dict = json.loads(payload)
+            event_type: str = payload_dict.get("event")
+        except (
+            UnicodeDecodeError,
+            KeyError,
+            json.JSONDecodeError,
+            AttributeError,
+            TypeError,
+        ):
+            return JsonResponse(
+                {"error": "Invalid webhook request"},
+                status=HTTPStatus.BAD_REQUEST,
+            )
+
+        if not self.verify_webhook_signature(payload, sig_header):
+            return JsonResponse(
+                {"error": "Invalid webhook signature"}, status=HTTPStatus.BAD_REQUEST
+            )
+
+        return self.handle_event(event_type, payload_dict)
+
     def check(self):
         """
         Check the configuration required to process a webhook.
@@ -120,89 +167,34 @@ class RazorpayWebhookView(View):
 
     def handle_event(self, event_type: str, payload_dict: dict) -> JsonResponse:
         """
-        Handle the Razorpay webhook event based on its type.
+        Route a verified Razorpay webhook event to its handler.
+
+        To support more events, override this method, handle the new event
+        types, and delegate all others to ``super().handle_event()``.
 
         Args:
-            event_type (str): The type of the event (e.g., "payment.captured", "payment.failed").
+            event_type (str): The type of the event (e.g., "payment.captured").
             payload_dict (dict): The webhook payload received from Razorpay.
 
         Returns:
-            JsonResponse: One of the following:
-                - 200 OK: A supported event was received.
-                - 400 Bad Request: The event type is not supported.
+            JsonResponse: The response from the matching handler, or
+            400 Bad Request if the event type is not supported.
 
         Raises:
             KeyError: If the expected keys are not present in the payload_dict.
         """
-
         if event_type == "payment.captured":
-            payment = payload_dict["payload"]["payment"]["entity"]
-            logger.info(
-                "Razorpay payment captured (order_id=%s, payment_id=%s)",
-                payment["order_id"],
-                payment["id"],
-            )
-            # TODO: Implement logic for handling the captured payment here.
-            return JsonResponse({"message": "Payment captured"}, status=HTTPStatus.OK)
-        elif event_type == "payment.failed":
-            payment = payload_dict["payload"]["payment"]["entity"]
-            logger.info(
-                "Razorpay payment failed (order_id=%s, payment_id=%s)",
-                payment["order_id"],
-                payment["id"],
-            )
-            # TODO: Implement logic for handling the failed payment here.
-            return JsonResponse({"message": "Payment failed"}, status=HTTPStatus.OK)
-        else:
-            logger.warning(f"Unhandled Razorpay webhook event: {event_type}")
-            return JsonResponse(
-                {"error": f"Unhandled event type: {event_type}"},
-                status=HTTPStatus.BAD_REQUEST,
-            )
+            # TODO: Implement the logic to handle payment captured events.
+            pass
+        if event_type == "payment.failed":
+            # TODO: Implement the logic to handle payment failed events.
+            pass
+        return self.handle_unknown_event(event_type, payload_dict)
 
-    def post(self, request, *args, **kwargs):
-        """
-        Handle Razorpay webhook POST requests.
-
-        Args:
-            request (HttpRequest): The webhook request sent by Razorpay.
-
-        Returns:
-            JsonResponse: One of the following:
-                - 200 OK: A supported event was received.
-                - 400 Bad Request: The body is not valid UTF-8 or JSON, the
-                  signature header is missing, the signature is invalid, or
-                  the event type is not supported.
-
-        Raises:
-            ImproperlyConfigured: If a Razorpay credential is missing or empty.
-            PaymentRequestRejectedError: If Razorpay rejects the verification request.
-            PaymentGatewayError: If a gateway error occurs during verification.
-            PaymentGatewayUnavailableError: If Razorpay is unavailable during verification.
-            PaymentError: If verification fails unexpectedly.
-        """
-        self.check()
-
-        try:
-            payload = request.body.decode("utf-8")
-            sig_header = request.META["HTTP_X_RAZORPAY_SIGNATURE"]
-            payload_dict = json.loads(payload)
-            event_type: str = payload_dict.get("event")
-        except (
-            UnicodeDecodeError,
-            KeyError,
-            json.JSONDecodeError,
-            AttributeError,
-            TypeError,
-        ):
-            return JsonResponse(
-                {"error": "Invalid webhook request"},
-                status=HTTPStatus.BAD_REQUEST,
-            )
-
-        if not self.verify_webhook_signature(payload, sig_header):
-            return JsonResponse(
-                {"error": "Invalid webhook signature"}, status=HTTPStatus.BAD_REQUEST
-            )
-
-        return self.handle_event(event_type, payload_dict)
+    def handle_unknown_event(self, event_type: str, payload_dict: dict) -> JsonResponse:
+        """Handle any event type that has no handler."""
+        logger.warning("Unhandled Razorpay webhook event: %s", event_type)
+        return JsonResponse(
+            {"error": f"Unhandled event type: {event_type}"},
+            status=HTTPStatus.BAD_REQUEST,
+        )
