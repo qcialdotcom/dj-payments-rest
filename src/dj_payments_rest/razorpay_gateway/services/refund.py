@@ -22,8 +22,7 @@ from ...exceptions import (
 )
 from ...utils.currency import check_currency_and_amount_in_minor_unit
 from ..client import get_razorpay_client
-from ..models.order import Order
-from ..models.refund import Refund, RefundStatus, RefundType
+from ..models import Order, Refund, RefundStatus, RefundType
 from ..schemas.refund import RazorpayRefundRequestSchema, RazorpayRefundResponseSchema
 
 logger = logging.getLogger(__name__)

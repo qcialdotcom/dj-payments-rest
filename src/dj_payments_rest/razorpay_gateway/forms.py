@@ -1,3 +1,11 @@
+"""
+dj_payments_rest.razorpay_gateway.forms
+=======================================
+
+Forms for the Razorpay gateway integration.
+"""
+
+
 from django import forms
 
 from ..configs import settings

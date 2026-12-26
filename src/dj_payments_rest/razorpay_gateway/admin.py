@@ -1,3 +1,11 @@
+"""
+dj_payments_rest.razorpay_gateway.admin
+=======================================
+
+Admin interface for the Razorpay gateway integration.
+"""
+
+
 from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html

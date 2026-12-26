@@ -26,7 +26,7 @@ from ...exceptions import (
 )
 from ...utils.currency import check_currency_and_amount_in_minor_unit
 from ..client import get_razorpay_client
-from ..models.order import Order, OrderStatus
+from ..models import Order, OrderStatus
 from ..schemas.order import RazorpayOrderResponseSchema, RazorpayOrderSchema
 from ..signals import (
     order_created,
