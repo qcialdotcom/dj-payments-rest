@@ -6,7 +6,7 @@ Refund service for the Razorpay gateway integration.
 """
 
 import logging
-from typing import Any
+from typing import Any, Literal, cast
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
@@ -191,5 +191,64 @@ def initiate_refund(
             notes=response.notes,
             reason=reason,
         )
+
+    return refund
+
+
+def retry_initiate_refund(
+    refund: Refund,
+    speed: Literal["normal", "optimum"],
+) -> Refund:
+    """
+    Retry a failed refund using its saved details.
+
+    Args:
+        refund (Refund): The failed refund to retry.
+        speed (str): "normal" or "optimum" (instant).
+
+    Returns:
+        Refund: The updated refund.
+
+    Raises:
+        Refund.DoesNotExist: If the refund no longer exists.
+        InvalidPaymentDataError: If the currency is not supported, or the amount
+            is not a positive integer of at least the currency's minimum.
+        ImproperlyConfigured: If the Razorpay credentials are missing, or the
+            currency config is missing its minimum amount.
+        PaymentRequestRejectedError: If Razorpay rejects the refund request as
+            invalid.
+        PaymentGatewayError: If Razorpay returns a gateway error, or a response
+            that does not match RazorpayRefundResponseSchema.
+        PaymentGatewayUnavailableError: If Razorpay returns a server error.
+        PaymentError: If any other error occurs while creating the refund,
+            including network failures.
+        ValidationError: If the refund status is not failed, or the refund fails
+            model validation when saved. In the second case the Razorpay refund
+            has already been created.
+    """
+    with transaction.atomic():
+        refund = Refund.objects.select_for_update().get(pk=refund.pk)
+
+        if refund.status != RefundStatus.FAILED:
+            raise ValidationError("Only a failed refund can be retried.")
+
+        response = create_refund(
+            RazorpayRefundRequestSchema(
+                payment_id=cast(str, refund.order.payment_id),
+                amount_in_minor_unit=refund.amount_in_minor_unit,
+                currency=refund.currency,
+                speed=speed,
+                notes=refund.notes,
+            )
+        )
+
+        refund.razorpay_refund_id = response.id
+        refund.is_instant_refund = response.speed_requested == "optimum"
+        refund.status = {
+            "pending": RefundStatus.CREATED,
+            "processed": RefundStatus.SUCCESSFUL,
+            "failed": RefundStatus.FAILED,
+        }[response.status]
+        refund.save()
 
     return refund
