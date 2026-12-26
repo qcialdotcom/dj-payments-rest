@@ -1,0 +1,143 @@
+"""
+dj_razorpay_gateway.models.refund
+=================================
+
+Refund model for the Razorpay gateway integration.
+"""
+
+import uuid
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import models
+
+from ...validators import validate_currency_code
+from .order import Order, OrderStatus
+
+User = get_user_model()
+
+
+class RefundType(models.TextChoices):
+    FULL = "f", "Full"
+    PARTIAL = "p", "Partial"
+
+
+class RefundStatus(models.TextChoices):
+    CREATED = "c", "Created"
+    SUCCESSFUL = "s", "Successful"
+    FAILED = "f", "Failed"
+
+
+class Refund(models.Model):
+    """
+    A normal or instant refund issued against a paid order.
+
+    Each order can have at most one refund, either full or partial.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        help_text="User who created the refund.",
+    )
+    created_by_email = models.EmailField(
+        help_text="Email of the user who created the refund.",
+    )
+
+    order = models.OneToOneField(
+        Order,
+        on_delete=models.PROTECT,
+        related_name="refund",
+        help_text="Paid order being refunded. An order can be refunded only once.",
+    )
+
+    razorpay_refund_id = models.CharField(
+        max_length=200,
+        unique=True,
+        help_text="Refund ID issued by Razorpay.",
+    )
+
+    amount_in_minor_unit = models.PositiveBigIntegerField(
+        help_text=(
+            "Refund amount in the smallest currency unit "
+            "(e.g. INR 100.50 = 10050 paise, USD 100.50 = 10050 cents)."
+        ),
+    )
+
+    currency = models.CharField(
+        max_length=3,
+        validators=[validate_currency_code],
+        help_text="ISO 4217 currency code. Must match the order currency.",
+    )
+
+    refund_type = models.CharField(
+        max_length=1,
+        choices=RefundType.choices,
+        default=RefundType.FULL,
+        help_text="Type of refund: Full or Partial.",
+    )
+
+    status = models.CharField(
+        max_length=1,
+        choices=RefundStatus.choices,
+        default=RefundStatus.CREATED,
+        help_text="Current status of the refund.",
+    )
+
+    is_instant_refund = models.BooleanField(
+        default=False,
+        help_text="Whether instant speed ('optimum') was requested. Extra charges apply.",
+    )
+
+    receipt = models.CharField(
+        max_length=200,
+        null=True,
+        blank=True,
+        help_text="Optional receipt identifier sent with the refund request.",
+    )
+
+    notes = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Optional key-value pairs sent with the refund request.",
+    )
+
+    reason = models.TextField(help_text="Why the refund was issued.")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def clean(self):
+        super().clean()
+
+        order = self.order
+
+        if order.status != OrderStatus.PAID or not order.payment_id:
+            raise ValidationError("Refund can only be issued for paid orders.")
+
+        if self.refund_type == RefundType.FULL:
+            if self.amount_in_minor_unit != order.amount_in_minor_unit:
+                raise ValidationError(
+                    "Full refund amount in smallest currency units must be equal to the order amount in smallest currency units."
+                )
+        elif not 0 < self.amount_in_minor_unit < order.amount_in_minor_unit:
+            raise ValidationError(
+                "Partial refund amount in smallest currency units must be between 0 and the order amount in smallest currency units."
+            )
+
+        if self.currency != order.currency:
+            raise ValidationError("Refund currency must match the order currency.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"Refund {self.id} for Order {self.order.order_id}"
