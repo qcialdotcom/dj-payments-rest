@@ -68,3 +68,23 @@ def check_razorpay_webhook_url_prefix(
         ]
 
     return []
+
+
+@register("dj_payments_rest")
+def check_razorpay_dashboard_actor_email(
+    app_configs: Any, **kwargs: Any
+) -> list[CheckMessage]:
+    email = getattr(settings.RAZORPAY, "RAZORPAY_DASHBOARD_ACTOR_EMAIL", None)
+
+    if not isinstance(email, str) or not re.fullmatch(
+        r"[^@\s]+@[^@\s]+\.[^@\s]+", email
+    ):
+        return [
+            Error(
+                "RAZORPAY_DASHBOARD_ACTOR_EMAIL must be a valid email address.",
+                hint="Set a valid email in DJ_PAYMENTS_REST['RAZORPAY']['RAZORPAY_DASHBOARD_ACTOR_EMAIL'].",
+                id="dj_payments_rest.razorpay_gateway.E004",
+            )
+        ]
+
+    return []
