@@ -1,0 +1,53 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}Retry refund | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  &rsaquo; Retry refund
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <fieldset class="module aligned">
+    <h2>Failed refund</h2>
+    <div class="form-row">
+      <div><label>Refund ID</label> {{ refund.id }}</div>
+    </div>
+    <div class="form-row">
+      <div><label>Payment ID</label> {{ refund.order.payment_id }}</div>
+    </div>
+    <div class="form-row">
+      <div><label>Amount (minor unit)</label> {{ refund.amount_in_minor_unit }} {{ refund.currency }}</div>
+    </div>
+    <div class="form-row">
+      <div><label>Reason</label> {{ refund.reason }}</div>
+    </div>
+  </fieldset>
+
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <p class="errornote">{{ form.non_field_errors|join:" " }}</p>
+    {% endif %}
+    <fieldset class="module aligned">
+      <h2>Retry options</h2>
+      {% for field in form %}
+        <div class="form-row{% if field.errors %} errors{% endif %}">
+          {{ field.errors }}
+          <div>
+            {{ field.label_tag }}
+            {{ field }}
+          </div>
+        </div>
+      {% endfor %}
+    </fieldset>
+    <div class="submit-row">
+      <input type="submit" value="Retry refund" class="default">
+    </div>
+  </form>
+</div>
+{% endblock %}
