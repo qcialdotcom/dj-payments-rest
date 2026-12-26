@@ -9,6 +9,7 @@ import logging
 from typing import Any
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from pydantic import ValidationError as PydanticValidationError
 from razorpay.errors import BadRequestError, GatewayError, ServerError
@@ -21,6 +22,8 @@ from ...exceptions import (
 )
 from ...utils.currency import check_currency_and_amount_in_minor_unit
 from ..client import get_razorpay_client
+from ..models.order import Order
+from ..models.refund import Refund, RefundStatus, RefundType
 from ..schemas.refund import RazorpayRefundRequestSchema, RazorpayRefundResponseSchema
 
 logger = logging.getLogger(__name__)
@@ -121,3 +124,72 @@ def create_refund(
         raise PaymentError(
             "Something went wrong while creating the refund. Please check its status before retrying."
         ) from e
+
+
+def initiate_refund(
+    user: User,
+    refund_request: RazorpayRefundRequestSchema,
+    reason: str,
+) -> Refund:
+    """
+    Create a Razorpay refund and persist it in the database.
+
+    Args:
+        user (User): The user creating the refund. Must have an email.
+        refund_request (RazorpayRefundRequestSchema): The refund request data.
+        reason (str): Why the refund is being issued.
+
+    Returns:
+        Refund: The saved refund.
+
+    Raises:
+        Order.DoesNotExist: If no order exists for the payment ID.
+        InvalidPaymentDataError: If the currency is not supported, or the amount
+            is not a positive integer of at least the currency's minimum.
+        ImproperlyConfigured: If the Razorpay credentials are missing, or the
+            currency config is missing its minimum amount.
+        PaymentRequestRejectedError: If Razorpay rejects the refund request as
+            invalid.
+        PaymentGatewayError: If Razorpay returns a gateway error, or a response
+            that does not match RazorpayRefundResponseSchema.
+        PaymentGatewayUnavailableError: If Razorpay returns a server error.
+        PaymentError: If any other error occurs while creating the refund,
+            including network failures.
+        ValidationError: If the order already has a refund, or the refund fails
+            model validation when saved. In the second case the Razorpay refund
+            has already been created.
+    """
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(
+            payment_id=refund_request.payment_id
+        )
+
+        if Refund.objects.filter(order=order).exists():
+            raise ValidationError("This order already has a refund.")
+
+        response = create_refund(refund_request)
+
+        refund = Refund.objects.create(
+            order=order,
+            created_by=user,
+            created_by_email=user.email,
+            razorpay_refund_id=response.id,
+            amount_in_minor_unit=response.amount_in_minor_unit,
+            currency=response.currency,
+            refund_type=(
+                RefundType.FULL
+                if response.amount_in_minor_unit == order.amount_in_minor_unit
+                else RefundType.PARTIAL
+            ),
+            status={
+                "pending": RefundStatus.CREATED,
+                "processed": RefundStatus.SUCCESSFUL,
+                "failed": RefundStatus.FAILED,
+            }[response.status],
+            is_instant_refund=response.speed_requested == "optimum",
+            receipt=response.receipt,
+            notes=response.notes,
+            reason=reason,
+        )
+
+    return refund
