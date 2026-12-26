@@ -141,3 +141,54 @@ class Refund(models.Model):
 
     def __str__(self):
         return f"Refund {self.id} for Order {self.order.order_id}"
+
+
+class RejectedRefund(models.Model):
+    """
+    Audit record of a refund.created webhook that the handler rejected
+    because the Refund failed validation.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    razorpay_refund_id = models.CharField(
+        max_length=200,
+        blank=True,
+        db_index=True,
+        help_text="Refund ID sent by Razorpay, if any.",
+    )
+    razorpay_payment_id = models.CharField(
+        max_length=200,
+        blank=True,
+        db_index=True,
+        help_text="Payment ID the refund was reported against.",
+    )
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="rejected_refunds",
+        help_text="Matched order, or null if no order matched the payment.",
+    )
+    reason = models.TextField(
+        help_text="Why the refund was rejected.",
+    )
+    raw_payload = models.JSONField(
+        default=dict,
+        help_text="Full webhook payload exactly as received.",
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        db_index=True,
+        help_text="When the rejection was recorded.",
+    )
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return (
+            f"Rejected refund {self.razorpay_refund_id} "
+            f"at {self.created_at}"
+        )

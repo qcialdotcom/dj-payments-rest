@@ -76,6 +76,7 @@ default_settings: dict[str, ObjDict] = {
             "RAZORPAY_KEY_SECRET": None,
             "RAZORPAY_WEBHOOK_SECRET": None,
             "WEBHOOK_URL_PREFIX": "random_string",
+            "RAZORPAY_DASHBOARD_ACTOR_EMAIL": "dashboard@razorpay.com",
         }
     ),
 }

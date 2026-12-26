@@ -6,7 +6,7 @@ Initializes the models for the Razorpay gateway integration in the dj_payments_r
 """
 
 from .order import Order, OrderStatus
-from .refund import Refund, RefundStatus, RefundType
+from .refund import Refund, RefundStatus, RefundType, RejectedRefund
 
 __all__ = [
     "Order",
@@ -14,4 +14,5 @@ __all__ = [
     "Refund",
     "RefundStatus",
     "RefundType",
+    "RejectedRefund",
 ]
