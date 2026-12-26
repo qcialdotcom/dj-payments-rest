@@ -198,6 +198,7 @@ class Refund(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+        permissions = (("can_manage_refund", "Can manage refund"),)
 
     def clean(self):
         super().clean()

@@ -36,17 +36,21 @@ GATEWAY_ERRORS = (
 )
 
 
-class StaffRequiredMixin(LoginRequiredMixin):
-    """Mixin to restrict access to staff users."""
+class StaffAndRefundanagePermissionRequiredMixin(LoginRequiredMixin):
+    """Mixin to ensure the user is a staff member with the 'can_manage_refund' permission."""
 
     def dispatch(self, request, *args, **kwargs):
-        if not (request.user.is_active and request.user.is_staff):
+        if not (
+            request.user.is_active
+            and request.user.is_staff
+            and request.user.has_perm("razorpay_gateway.can_manage_refund")
+        ):
             messages.error(request, "You do not have permission to access this page.")
             return redirect("admin:index")
         return super().dispatch(request, *args, **kwargs)
 
 
-class InitiateRefundView(StaffRequiredMixin, FormView):
+class InitiateRefundView(StaffAndRefundanagePermissionRequiredMixin, FormView):
     template_name = "razorpay_gateway/initiate_refund.html"
     form_class = InitiateRefundForm
     http_method_names = ["get", "post"]  # noqa: RUF012
@@ -79,7 +83,7 @@ class InitiateRefundView(StaffRequiredMixin, FormView):
         )
 
 
-class RetryRefundView(StaffRequiredMixin, FormView):
+class RetryRefundView(StaffAndRefundanagePermissionRequiredMixin, FormView):
     template_name = "razorpay_gateway/retry_refund.html"
     form_class = RetryRefundForm
     http_method_names = ["get", "post"]  # noqa: RUF012
