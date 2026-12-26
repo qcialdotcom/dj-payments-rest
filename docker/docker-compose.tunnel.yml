@@ -1,0 +1,7 @@
+services:
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    network_mode: host
+    volumes:
+      - ./.ignore/cloudflare:/cloudflare
+    command: tunnel --no-autoupdate --logfile /cloudflare/tunnel.log --http-host-header localhost --url http://localhost:8000
