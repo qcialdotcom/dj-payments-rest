@@ -7,7 +7,7 @@ Platform views for the Razorpay payment gateway integration.
 
 from typing import cast
 
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
@@ -55,6 +55,11 @@ class InitiateRefundView(StaffAndRefundanagePermissionRequiredMixin, FormView):
     form_class = InitiateRefundForm
     http_method_names = ["get", "post"]  # noqa: RUF012
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(admin.site.each_context(self.request))
+        return context
+
     def form_valid(self, form):
         data = form.cleaned_data
         refund_request = RazorpayRefundRequestSchema(
@@ -94,6 +99,7 @@ class RetryRefundView(StaffAndRefundanagePermissionRequiredMixin, FormView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["refund"] = self.get_refund()
+        context.update(admin.site.each_context(self.request))
         return context
 
     def form_valid(self, form):

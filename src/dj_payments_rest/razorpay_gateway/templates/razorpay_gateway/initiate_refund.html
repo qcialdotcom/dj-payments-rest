@@ -20,13 +20,13 @@
     <fieldset class="module aligned">
       <h2>Refund details</h2>
       {% for field in form %}
-        <div class="form-row{% if field.errors %} errors{% endif %}">
+        <div class="form-row field-{{ field.name }}{% if field.errors %} errors{% endif %}" style="margin-top: 10px; margin-bottom: 4px;">
           {{ field.errors }}
           <div>
-            {{ field.label_tag }}
-            {{ field }}
+            <strong>{{ field.label_tag }}</strong>
+            <div style="margin-top: 3px;">{{ field }}</div>
             {% if field.help_text %}
-              <div class="help">{{ field.help_text }}</div>
+              <div class="help"><i>{{ field.help_text }}</i></div>
             {% endif %}
           </div>
         </div>

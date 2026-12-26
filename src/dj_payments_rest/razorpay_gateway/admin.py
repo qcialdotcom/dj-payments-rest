@@ -92,6 +92,7 @@ class RefundAdmin(ReadOnlyModelAdmin):
         "created_at",
     )
     search_fields = (
+        "id",
         "razorpay_refund_id",
         "order__order_id",
         "order__payment_id",

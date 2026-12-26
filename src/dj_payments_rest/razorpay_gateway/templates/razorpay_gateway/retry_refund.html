@@ -14,17 +14,17 @@
 <div id="content-main">
   <fieldset class="module aligned">
     <h2>Failed refund</h2>
-    <div class="form-row">
-      <div><label>Refund ID</label> {{ refund.id }}</div>
+    <div class="form-row field-id" style="margin-top: 10px; margin-bottom: 4px;">
+      <label><b>ID:</b></label> <span class="readonly">{{ refund.id }}</span>
     </div>
-    <div class="form-row">
-      <div><label>Payment ID</label> {{ refund.order.payment_id }}</div>
+    <div class="form-row field-payment_id" style="margin-top: 10px; margin-bottom: 4px;">
+      <label><b>Payment ID:</b></label> <span class="readonly">{{ refund.order.payment_id }}</span>
     </div>
-    <div class="form-row">
-      <div><label>Amount (minor unit)</label> {{ refund.amount_in_minor_unit }} {{ refund.currency }}</div>
+    <div class="form-row field-amount" style="margin-top: 10px; margin-bottom: 4px;">
+      <label><b>Amount (minor unit):</b></label> <span class="readonly">{{ refund.amount_in_minor_unit }} {{ refund.currency }}</span>
     </div>
-    <div class="form-row">
-      <div><label>Reason</label> {{ refund.reason }}</div>
+    <div class="form-row field-reason" style="margin-top: 10px; margin-bottom: 4px;">
+      <label><b>Reason:</b></label> <span class="readonly">{{ refund.reason|linebreaksbr }}</span>
     </div>
   </fieldset>
 
@@ -36,11 +36,14 @@
     <fieldset class="module aligned">
       <h2>Retry options</h2>
       {% for field in form %}
-        <div class="form-row{% if field.errors %} errors{% endif %}">
+        <div class="form-row field-{{ field.name }}{% if field.errors %} errors{% endif %}" style="margin-top: 10px; margin-bottom: 4px;">
           {{ field.errors }}
           <div>
-            {{ field.label_tag }}
-            {{ field }}
+            <strong>{{ field.label_tag }}</strong>
+            <div style="margin-top: 3px;">{{ field }}</div>
+            {% if field.help_text %}
+              <div class="help"><i>{{ field.help_text }}</i></div>
+            {% endif %}
           </div>
         </div>
       {% endfor %}
