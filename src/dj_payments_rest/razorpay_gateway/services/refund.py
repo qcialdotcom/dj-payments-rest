@@ -24,6 +24,7 @@ from ...utils.currency import check_currency_and_amount_in_minor_unit
 from ..client import get_razorpay_client
 from ..models import Order, Refund, RefundStatus, RefundType
 from ..schemas.refund import RazorpayRefundRequestSchema, RazorpayRefundResponseSchema
+from ..signals import refund_created
 
 logger = logging.getLogger(__name__)
 
@@ -189,6 +190,13 @@ def initiate_refund(
             receipt=response.receipt,
             notes=response.notes,
             reason=reason,
+        )
+
+        refund_created.send_robust(
+            sender=Refund,
+            user=order.user,
+            order_id=order.order_id,
+            razorpay_refund_id=refund.razorpay_refund_id,
         )
 
     return refund

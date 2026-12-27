@@ -39,7 +39,14 @@ from .models import (
     RefundType,
     RejectedRefund,
 )
-from .signals import order_verification_failed, order_verified_successfully
+from .signals import (
+    order_verification_failed,
+    order_verified_successfully,
+    refund_created,
+    refund_not_saved,
+    refund_processing_failed,
+    refund_successfully_processed,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -324,13 +331,13 @@ class RazorpayWebhookView(View):
             the order does not exist.
         """
         refund_data = payload_dict["payload"]["refund"]["entity"]
-        refund_id = refund_data.get("id")
+        razorpay_refund_id = refund_data.get("id")
         payment_id = refund_data.get("payment_id")
         amount_in_minor_unit = refund_data.get("amount")
         currency = refund_data.get("currency")
         logger.info(
-            "Razorpay refund created (refund_id=%s, payment_id=%s)",
-            refund_id,
+            "Razorpay refund created (razorpay_refund_id=%s, payment_id=%s)",
+            razorpay_refund_id,
             payment_id,
         )
 
@@ -344,15 +351,15 @@ class RazorpayWebhookView(View):
                     {"error": "Order not found"}, status=HTTPStatus.NOT_FOUND
                 )
 
-            if Refund.objects.filter(razorpay_refund_id=refund_id).exists():
+            if Refund.objects.filter(razorpay_refund_id=razorpay_refund_id).exists():
                 pass  # already saved by us
             elif (
                 order.status != OrderStatus.PAID
                 or Refund.objects.filter(order=order).exists()
             ):
                 logger.warning(
-                    "Refund not saved (refund_id=%s, payment_id=%s)",
-                    refund_id,
+                    "Refund not saved (razorpay_refund_id=%s, payment_id=%s)",
+                    razorpay_refund_id,
                     payment_id,
                 )
             else:
@@ -361,7 +368,7 @@ class RazorpayWebhookView(View):
                         order=order,
                         created_by=None,
                         created_by_email=settings.RAZORPAY.RAZORPAY_DASHBOARD_ACTOR_EMAIL,
-                        razorpay_refund_id=refund_id,
+                        razorpay_refund_id=razorpay_refund_id,
                         amount_in_minor_unit=amount_in_minor_unit,
                         currency=currency,
                         refund_type=(
@@ -380,18 +387,31 @@ class RazorpayWebhookView(View):
                         notes=refund_data.get("notes") or {},
                         reason="Created from the Razorpay Dashboard",
                     )
+                    refund_created.send_robust(
+                        sender=Refund,
+                        user=order.user,
+                        order_id=order.order_id,
+                        razorpay_refund_id=razorpay_refund_id,
+                    )
                 except ValidationError as e:
                     logger.exception(
-                        "Refund not saved due to validation error (refund_id=%s, payment_id=%s)",
-                        refund_id,
+                        "Refund not saved due to validation error (razorpay_refund_id=%s, payment_id=%s)",
+                        razorpay_refund_id,
                         payment_id,
                     )
                     RejectedRefund.objects.create(
-                        razorpay_refund_id=refund_id,
+                        razorpay_refund_id=razorpay_refund_id,
                         razorpay_payment_id=payment_id,
                         order=order,
                         reason="; ".join(e.messages),
                         raw_payload=payload_dict,
+                    )
+
+                    refund_not_saved.send_robust(
+                        sender=RejectedRefund,
+                        user=order.user,
+                        order_id=order.order_id,
+                        razorpay_refund_id=razorpay_refund_id,
                     )
 
         return JsonResponse({"message": "Refund created"}, status=HTTPStatus.OK)
@@ -407,18 +427,22 @@ class RazorpayWebhookView(View):
             JsonResponse: 200 OK on successful handling, or 404 Not Found if
             the refund does not exist.
         """
-        refund_id = payload_dict["payload"]["refund"]["entity"].get("id")
-        logger.info("Razorpay refund processed (refund_id=%s)", refund_id)
+        razorpay_refund_id = payload_dict["payload"]["refund"]["entity"].get("id")
+        logger.info(
+            "Razorpay refund processed (razorpay_refund_id=%s)", razorpay_refund_id
+        )
 
         with transaction.atomic():
             try:
                 refund = (
                     Refund.objects.select_for_update()
                     .select_related("order")
-                    .get(razorpay_refund_id=refund_id)
+                    .get(razorpay_refund_id=razorpay_refund_id)
                 )
             except Refund.DoesNotExist:
-                logger.warning("Refund not found (refund_id=%s)", refund_id)
+                logger.warning(
+                    "Refund not found (razorpay_refund_id=%s)", razorpay_refund_id
+                )
                 return JsonResponse(
                     {"error": "Refund not found"}, status=HTTPStatus.NOT_FOUND
                 )
@@ -426,6 +450,12 @@ class RazorpayWebhookView(View):
             if refund.status != RefundStatus.SUCCESSFUL:
                 refund.status = RefundStatus.SUCCESSFUL
                 refund.save()
+                refund_successfully_processed.send_robust(
+                    sender=Refund,
+                    user=refund.order.user,
+                    order_id=refund.order.order_id,
+                    razorpay_refund_id=razorpay_refund_id,
+                )
 
             order = refund.order
             if order.status == OrderStatus.PAID:
@@ -445,16 +475,20 @@ class RazorpayWebhookView(View):
             JsonResponse: 200 OK on successful handling, or 404 Not Found if
             the refund does not exist.
         """
-        refund_id = payload_dict["payload"]["refund"]["entity"].get("id")
-        logger.info("Razorpay refund failed (refund_id=%s)", refund_id)
+        razorpay_refund_id = payload_dict["payload"]["refund"]["entity"].get("id")
+        logger.info(
+            "Razorpay refund failed (razorpay_refund_id=%s)", razorpay_refund_id
+        )
 
         with transaction.atomic():
             try:
                 refund = Refund.objects.select_for_update().get(
-                    razorpay_refund_id=refund_id
+                    razorpay_refund_id=razorpay_refund_id
                 )
             except Refund.DoesNotExist:
-                logger.warning("Refund not found (refund_id=%s)", refund_id)
+                logger.warning(
+                    "Refund not found (razorpay_refund_id=%s)", razorpay_refund_id
+                )
                 return JsonResponse(
                     {"error": "Refund not found"}, status=HTTPStatus.NOT_FOUND
                 )
@@ -463,5 +497,11 @@ class RazorpayWebhookView(View):
             if refund.status == RefundStatus.CREATED:
                 refund.status = RefundStatus.FAILED
                 refund.save()
+                refund_processing_failed.send_robust(
+                    sender=Refund,
+                    user=refund.order.user,
+                    order_id=refund.order.order_id,
+                    razorpay_refund_id=razorpay_refund_id,
+                )
 
         return JsonResponse({"message": "Refund failed"}, status=HTTPStatus.OK)
