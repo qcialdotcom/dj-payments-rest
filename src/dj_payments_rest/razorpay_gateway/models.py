@@ -272,23 +272,19 @@ class RejectedRefund(models.Model):
 
     razorpay_refund_id = models.CharField(
         max_length=200,
-        blank=True,
         db_index=True,
-        help_text="Refund ID sent by Razorpay, if any.",
+        help_text="Refund ID sent by Razorpay.",
     )
     razorpay_payment_id = models.CharField(
         max_length=200,
-        blank=True,
         db_index=True,
         help_text="Payment ID the refund was reported against.",
     )
     order = models.ForeignKey(
         Order,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
+        on_delete=models.PROTECT,
         related_name="rejected_refunds",
-        help_text="Matched order, or null if no order matched the payment.",
+        help_text="Order matched to the payment.",
     )
     reason = models.TextField(
         help_text="Why the refund was rejected.",
