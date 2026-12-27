@@ -20,6 +20,11 @@ from ...exceptions import (
 from ...utils.currency import check_currency_and_amount_in_minor_unit
 from ..client import get_stripe_client
 from ..models import Payment, PaymentStatus
+from ..signals import (
+    payment_intent_created,
+    payment_intent_successfully_processed,
+    payment_intent_updated,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -237,6 +242,8 @@ def create_payment(
             user.id,
         )
 
+    payment_intent_created.send_robust(sender=Payment, user=user, intent_id=intent.id)
+
     return intent
 
 
@@ -281,6 +288,10 @@ def update_payment(
         payment.currency = currency.upper()
         payment.save()
         logger.info("Payment updated successfully (intent_id=%s)", intent_id)
+
+    payment_intent_updated.send_robust(
+        sender=Payment, user=payment.user, intent_id=intent_id
+    )
 
     return intent
 
@@ -337,6 +348,10 @@ def complete_payment(intent_id: str) -> bool:
             payment.status = PaymentStatus.PAID
             payment.save()
             logger.info("Payment marked as paid (intent_id=%s)", intent_id)
+
+            payment_intent_successfully_processed.send_robust(
+                sender=Payment, user=payment.user, intent_id=intent_id
+            )
 
             return True
 

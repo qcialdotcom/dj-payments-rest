@@ -7,6 +7,7 @@ Signals for Stripe payment events.
 
 from django.dispatch import Signal
 
-payment_created = Signal()
-payment_successfully_processed = Signal()
-payment_processing_failed = Signal()
+payment_intent_created = Signal()
+payment_intent_updated = Signal()
+payment_intent_successfully_processed = Signal()
+payment_intent_processing_failed = Signal()
