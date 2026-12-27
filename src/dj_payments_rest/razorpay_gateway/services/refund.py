@@ -22,7 +22,7 @@ from ...exceptions import (
 )
 from ...utils.currency import check_currency_and_amount_in_minor_unit
 from ..client import get_razorpay_client
-from ..models import Order, Refund, RefundStatus, RefundType
+from ..models import Order, Refund, RefundSpeed, RefundStatus, RefundType
 from ..schemas.refund import RazorpayRefundRequestSchema, RazorpayRefundResponseSchema
 from ..signals import refund_created
 
@@ -186,7 +186,8 @@ def initiate_refund(
                 "processed": RefundStatus.SUCCESSFUL,
                 "failed": RefundStatus.FAILED,
             }[response.status],
-            is_instant_refund=response.speed_requested == "optimum",
+            speed_requested=RefundSpeed.from_razorpay(response.speed_requested),
+            speed_processed=RefundSpeed.from_razorpay(response.speed_processed),
             receipt=response.receipt,
             notes=response.notes,
             reason=reason,
@@ -250,12 +251,20 @@ def retry_initiate_refund(
         )
 
         refund.razorpay_refund_id = response.id
-        refund.is_instant_refund = response.speed_requested == "optimum"
+        refund.speed_requested = RefundSpeed.from_razorpay(speed)
+        refund.speed_processed = RefundSpeed.from_razorpay(response.speed_processed)
         refund.status = {
             "pending": RefundStatus.CREATED,
             "processed": RefundStatus.SUCCESSFUL,
             "failed": RefundStatus.FAILED,
         }[response.status]
         refund.save()
+
+        refund_created.send_robust(
+            sender=Refund,
+            user=refund.order.user,
+            order_id=refund.order.order_id,
+            razorpay_refund_id=refund.razorpay_refund_id,
+        )
 
     return refund

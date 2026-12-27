@@ -13,6 +13,7 @@ from typing import Any
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import transaction
 from django.http import JsonResponse
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
@@ -35,6 +36,7 @@ from .models import (
     Order,
     OrderStatus,
     Refund,
+    RefundSpeed,
     RefundStatus,
     RefundType,
     RejectedRefund,
@@ -45,6 +47,7 @@ from .signals import (
     refund_created,
     refund_not_saved,
     refund_processing_failed,
+    refund_speed_changed,
     refund_successfully_processed,
 )
 
@@ -62,6 +65,10 @@ class RazorpayWebhookView(View):
     Supported events:
         - payment.captured
         - payment.failed
+        - refund.created
+        - refund.processed
+        - refund.failed
+        - refund.speed_changed
     """
 
     http_method_names = ["post"]  # noqa: RUF012
@@ -211,6 +218,8 @@ class RazorpayWebhookView(View):
             return self.handle_refund_processed(payload_dict)
         if event_type == "refund.failed":
             return self.handle_refund_failed(payload_dict)
+        if event_type == "refund.speed_changed":
+            return self.handle_refund_speed_changed(payload_dict)
         return self.handle_unknown_event(event_type, payload_dict)
 
     def handle_unknown_event(self, event_type: str, payload_dict: dict) -> JsonResponse:
@@ -381,8 +390,12 @@ class RazorpayWebhookView(View):
                             "processed": RefundStatus.SUCCESSFUL,
                             "failed": RefundStatus.FAILED,
                         }[refund_data["status"]],
-                        is_instant_refund=refund_data.get("speed_requested")
-                        == "optimum",
+                        speed_requested=RefundSpeed.from_razorpay(
+                            refund_data.get("speed_requested")
+                        ),
+                        speed_processed=RefundSpeed.from_razorpay(
+                            refund_data.get("speed_processed")
+                        ),
                         receipt=refund_data.get("receipt"),
                         notes=refund_data.get("notes") or {},
                         reason="Created from the Razorpay Dashboard",
@@ -505,3 +518,49 @@ class RazorpayWebhookView(View):
                 )
 
         return JsonResponse({"message": "Refund failed"}, status=HTTPStatus.OK)
+
+    def handle_refund_speed_changed(self, payload_dict: dict) -> JsonResponse:
+        """
+        Handle the "refund.speed_changed" event.
+
+        Only speed_processed is updated.
+
+        Args:
+            payload_dict (dict): The webhook payload received from Razorpay.
+
+        Returns:
+            JsonResponse: 200 OK on successful handling, or 404 Not Found if
+            the refund does not exist.
+        """
+        refund_data = payload_dict["payload"]["refund"]["entity"]
+        razorpay_refund_id = refund_data.get("id")
+        speed_processed = RefundSpeed.from_razorpay(refund_data.get("speed_processed"))
+        logger.info(
+            "Razorpay refund speed changed (razorpay_refund_id=%s)", razorpay_refund_id
+        )
+
+        with transaction.atomic():
+            try:
+                refund = Refund.objects.select_for_update().get(
+                    razorpay_refund_id=razorpay_refund_id
+                )
+            except Refund.DoesNotExist:
+                logger.warning(
+                    "Refund not found (razorpay_refund_id=%s)", razorpay_refund_id
+                )
+                return JsonResponse(
+                    {"error": "Refund not found"}, status=HTTPStatus.NOT_FOUND
+                )
+
+            if refund.speed_processed != speed_processed:
+                Refund.objects.filter(pk=refund.pk).update(
+                    speed_processed=speed_processed, updated_at=timezone.now()
+                )
+                refund_speed_changed.send_robust(
+                    sender=Refund,
+                    user=refund.order.user,
+                    order_id=refund.order.order_id,
+                    razorpay_refund_id=razorpay_refund_id,
+                )
+
+        return JsonResponse({"message": "Refund speed changed"}, status=HTTPStatus.OK)

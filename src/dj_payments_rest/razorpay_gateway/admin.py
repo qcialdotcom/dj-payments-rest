@@ -5,7 +5,6 @@ dj_payments_rest.razorpay_gateway.admin
 Admin interface for the Razorpay gateway integration.
 """
 
-
 from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
@@ -80,7 +79,8 @@ class RefundAdmin(ReadOnlyModelAdmin):
         "currency",
         "refund_type",
         "status",
-        "is_instant_refund",
+        "speed_requested",
+        "speed_processed",
         "created_by_email",
         "created_at",
     )
@@ -88,7 +88,8 @@ class RefundAdmin(ReadOnlyModelAdmin):
         "status",
         "refund_type",
         "currency",
-        "is_instant_refund",
+        "speed_requested",
+        "speed_processed",
         "created_at",
     )
     search_fields = (

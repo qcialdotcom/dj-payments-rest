@@ -113,6 +113,28 @@ class RefundStatus(models.TextChoices):
     FAILED = "f", "Failed"
 
 
+class RefundSpeed(models.TextChoices):
+    NORMAL = "n", "Normal (5-7 days)"
+    OPTIMUM = "o", "Optimum (Instant but with extra charges)"
+
+    @classmethod
+    def from_razorpay(cls, value):
+        """
+        Convert a Razorpay speed to a RefundSpeed.
+
+        Razorpay sends "normal" or "optimum" as the requested speed, and
+        "normal" or "instant" as the processed speed.
+
+        Raises:
+            ValidationError: If the value is not recognized.
+        """
+        if value in ("optimum", "instant"):
+            return cls.OPTIMUM
+        if value == "normal":
+            return cls.NORMAL
+        raise ValidationError(f"Unknown Razorpay speed: {value}")
+
+
 class Refund(models.Model):
     """
     A normal or instant refund issued against a paid order.
@@ -173,9 +195,17 @@ class Refund(models.Model):
         help_text="Current status of the refund.",
     )
 
-    is_instant_refund = models.BooleanField(
-        default=False,
-        help_text="Whether instant speed ('optimum') was requested. Extra charges apply.",
+    speed_requested = models.CharField(
+        max_length=1,
+        choices=RefundSpeed.choices,
+        default=RefundSpeed.NORMAL,
+        help_text="Speed of the refund.",
+    )
+
+    speed_processed = models.CharField(
+        max_length=1,
+        choices=RefundSpeed.choices,
+        help_text="Speed Razorpay used. Defaults to the requested speed.",
     )
 
     receipt = models.CharField(
@@ -222,6 +252,9 @@ class Refund(models.Model):
             raise ValidationError("Refund currency must match the order currency.")
 
     def save(self, *args, **kwargs):
+        if not self.speed_processed:
+            self.speed_processed = self.speed_requested
+
         self.full_clean()
         super().save(*args, **kwargs)
 
