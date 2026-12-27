@@ -6,9 +6,12 @@ Admin interface for the Razorpay gateway integration.
 """
 
 from django.contrib import admin
+from django.core.exceptions import ImproperlyConfigured
 from django.urls import reverse
 from django.utils.html import format_html
 
+from ..exceptions import InvalidPaymentDataError
+from ..utils.currency import get_major_unit_amount_from_minor_unit
 from .models import Order, OrderStatus, Refund, RefundStatus, RejectedRefund
 
 
@@ -39,13 +42,25 @@ class ReadOnlyModelAdmin(admin.ModelAdmin):
         return False
 
 
+class MajorUnitAmountMixin:
+    @admin.display(description="Amount", ordering="amount_in_minor_unit")
+    def amount(self, obj):
+        try:
+            value = get_major_unit_amount_from_minor_unit(
+                obj.amount_in_minor_unit, obj.currency
+            )
+        except (InvalidPaymentDataError, ImproperlyConfigured):
+            return f"{obj.amount_in_minor_unit} (minor units) {obj.currency}"
+        return f"{value} {obj.currency}"
+
+
 @admin.register(Order)
-class OrderAdmin(ReadOnlyModelAdmin):
+class OrderAdmin(MajorUnitAmountMixin, ReadOnlyModelAdmin):
     list_display = (
         "order_id",
         "payment_id",
         "snapshot_email",
-        "amount_in_minor_unit",
+        "amount",
         "currency",
         "status",
         "created_at",
@@ -55,6 +70,7 @@ class OrderAdmin(ReadOnlyModelAdmin):
     ordering = ("-created_at",)
     date_hierarchy = "created_at"
     list_select_related = ("user",)
+    list_per_page = 25
 
     def get_readonly_fields(self, request, obj=None):
         return [*super().get_readonly_fields(request, obj), "refund_button"]
@@ -71,11 +87,11 @@ class OrderAdmin(ReadOnlyModelAdmin):
 
 
 @admin.register(Refund)
-class RefundAdmin(ReadOnlyModelAdmin):
+class RefundAdmin(MajorUnitAmountMixin, ReadOnlyModelAdmin):
     list_display = (
         "razorpay_refund_id",
         "order",
-        "amount_in_minor_unit",
+        "amount",
         "currency",
         "refund_type",
         "status",
@@ -103,6 +119,7 @@ class RefundAdmin(ReadOnlyModelAdmin):
     ordering = ("-created_at",)
     date_hierarchy = "created_at"
     list_select_related = ("order", "created_by")
+    list_per_page = 25
 
     def get_readonly_fields(self, request, obj=None):
         return [*super().get_readonly_fields(request, obj), "retry_button"]
@@ -132,3 +149,4 @@ class RejectedRefundAdmin(ReadOnlyModelAdmin):
     ordering = ("-created_at",)
     date_hierarchy = "created_at"
     list_select_related = ("order",)
+    list_per_page = 25

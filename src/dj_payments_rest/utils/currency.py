@@ -140,3 +140,43 @@ def check_currency_and_amount_in_minor_unit(
         minimum_amount_in_minor_unit,
         expected_currency=currency_code,
     )
+
+
+def get_major_unit_amount_from_minor_unit(
+    amount_in_minor_unit: int, currency_code: str
+) -> Decimal:
+    """
+    Convert an amount in minor units to major units.
+
+    Args:
+        amount_in_minor_unit (int): The amount in the smallest currency unit (e.g., paise for INR, cents for USD).
+        currency_code (str): An uppercase 3-letter ISO 4217 code listed in ALLOWED_CURRENCIES (e.g., "INR", "USD"). Matching is case-sensitive.
+
+    Returns:
+        Decimal: The amount in major units (e.g., rupees for INR, dollars for USD).
+
+    Raises:
+        InvalidPaymentDataError: If the currency code is not supported.
+        ImproperlyConfigured: If the matching currency config is missing "subunit_per_unit".
+    """
+
+    check_currency_and_amount_in_minor_unit(currency_code, amount_in_minor_unit)
+
+    # The check above guarantees that a matching currency exists.
+    currency = next(
+        item
+        for item in settings.SETTINGS.ALLOWED_CURRENCIES
+        if item["code"] == currency_code
+    )
+
+    try:
+        subunit_per_unit = currency["subunit_per_unit"]
+        decimal_places = currency["decimal_places"]
+    except KeyError as e:
+        logger.exception("Currency conversion: missing key in ALLOWED_CURRENCIES")
+        raise ImproperlyConfigured(
+            f"A currency in ALLOWED_CURRENCIES is missing the key {e}."
+        ) from e
+
+    value = Decimal(amount_in_minor_unit) / Decimal(subunit_per_unit)
+    return value.quantize(Decimal(1).scaleb(-decimal_places))
