@@ -166,6 +166,7 @@ _installed_apps = [
     # local apps
     "dj_payments_rest.apps.DjPaymentsRestConfig",
     "dj_payments_rest.razorpay_gateway.apps.RazorpayGatewayConfig",
+    "dj_payments_rest.stripe_gateway.apps.StripeGatewayConfig",
 ]
 
 if DEBUG or TESTING:
@@ -571,5 +572,10 @@ DJ_PAYMENTS_REST = {
         "RAZORPAY_KEY_ID": os.getenv("DJANGO_RAZORPAY_KEY_ID"),
         "RAZORPAY_KEY_SECRET": os.getenv("DJANGO_RAZORPAY_KEY_SECRET"),
         "RAZORPAY_WEBHOOK_SECRET": os.getenv("DJANGO_RAZORPAY_WEBHOOK_SECRET"),
-    }
+    },
+    "STRIPE": {
+        "STRIPE_SECRET_KEY": os.getenv("DJANGO_STRIPE_SECRET_KEY"),
+        "STRIPE_PUBLISHABLE_KEY": os.getenv("DJANGO_STRIPE_PUBLISHABLE_KEY"),
+        "STRIPE_WEBHOOK_SECRET": os.getenv("DJANGO_STRIPE_WEBHOOK_SECRET"),
+    },
 }
