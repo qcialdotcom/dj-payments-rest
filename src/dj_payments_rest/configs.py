@@ -79,6 +79,15 @@ default_settings: dict[str, ObjDict] = {
             "RAZORPAY_DASHBOARD_ACTOR_EMAIL": "dashboard@razorpay.com",
         }
     ),
+    "STRIPE": ObjDict(
+        {
+            "STRIPE_SECRET_KEY": None,
+            "STRIPE_PUBLISHABLE_KEY": None,
+            "STRIPE_WEBHOOK_SECRET": None,
+            "WEBHOOK_URL_PREFIX": "random_string",
+            "STRIPE_DASHBOARD_ACTOR_EMAIL": "dashboard@stripe.com",
+        }
+    ),
 }
 
 
