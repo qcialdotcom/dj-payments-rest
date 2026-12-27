@@ -241,13 +241,12 @@ def create_payment(
 
 
 def update_payment(
-    user: User, intent_id: str, amount_in_minor_unit: int, currency: str
+    intent_id: str, amount_in_minor_unit: int, currency: str
 ) -> stripe.PaymentIntent:
     """
     Update the amount and currency of a payment on Stripe and in the database.
 
     Args:
-        user (User): The owner of the payment.
         intent_id (str): The PaymentIntent ID.
         amount_in_minor_unit (int): The new amount in the smallest currency unit.
         currency (str): The 3-letter ISO 4217 currency code.
@@ -267,7 +266,7 @@ def update_payment(
 
     with transaction.atomic():
         try:
-            payment = Payment.objects.get(payment_intent_id=intent_id, user=user)
+            payment = Payment.objects.get(payment_intent_id=intent_id)
         except Payment.DoesNotExist as e:
             logger.warning("Payment not found for update (intent_id=%s)", intent_id)
             raise InvalidPaymentDataError("Payment not found.") from e
@@ -284,3 +283,61 @@ def update_payment(
         logger.info("Payment updated successfully (intent_id=%s)", intent_id)
 
     return intent
+
+
+def complete_payment(intent_id: str) -> bool:
+    """
+    Mark a payment as paid in the database if Stripe reports it as succeeded.
+
+    Safe to call more than once for the same payment. Ownership is not checked.
+
+    Args:
+        intent_id (str): The PaymentIntent ID.
+
+    Returns:
+        bool: True if the payment is marked as paid. False if the PaymentIntent
+        has not succeeded or the payment does not exist in the database.
+
+    Raises:
+        InvalidPaymentDataError: If the payment has been refunded or failed.
+        ImproperlyConfigured: If the Stripe secret key is missing.
+        PaymentRequestRejectedError: If Stripe rejects the request.
+        PaymentGatewayUnavailableError: If Stripe is unreachable, rate limited or has a server error.
+        PaymentGatewayError: If Stripe returns any other error.
+    """
+
+    verified = verify_payment(intent_id)
+
+    if not verified:
+        logger.warning("Payment not verified as succeeded (intent_id=%s)", intent_id)
+        return False
+
+    with transaction.atomic():
+        try:
+            payment = Payment.objects.select_for_update().get(
+                payment_intent_id=intent_id
+            )
+        except Payment.DoesNotExist as e:
+            logger.warning("Payment not found for completion (intent_id=%s)", intent_id)
+            raise InvalidPaymentDataError("Payment not found.") from e
+
+        if (
+            payment.status == PaymentStatus.REFUNDED
+            or payment.status == PaymentStatus.FAILED
+        ):
+            logger.warning(
+                "Payment has been refunded or failed and cannot be marked as paid (intent_id=%s)",
+                intent_id,
+            )
+            raise InvalidPaymentDataError(
+                "This payment has been refunded or failed and cannot be marked as paid."
+            )
+
+        if payment.status == PaymentStatus.CREATED:
+            payment.status = PaymentStatus.PAID
+            payment.save()
+            logger.info("Payment marked as paid (intent_id=%s)", intent_id)
+
+            return True
+
+        return payment.status == PaymentStatus.PAID
