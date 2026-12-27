@@ -47,7 +47,7 @@ class Payment(models.Model):
         help_text="ISO 4217 currency code (e.g., INR, USD, EUR).",
     )
 
-    payment_id = models.CharField(
+    payment_intent_id = models.CharField(
         max_length=255,
         unique=True,
         help_text="Unique identifier for the payment transaction.",
@@ -78,4 +78,4 @@ class Payment(models.Model):
         else:
             email = self.snapshot_email
         amount = format_minor_to_major(self.amount_in_minor_unit, self.currency)
-        return f"{self.payment_id} - {email} ({amount})"
+        return f"{self.payment_intent_id} - {email} ({amount})"
