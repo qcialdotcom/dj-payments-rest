@@ -107,6 +107,9 @@ typing = [
 razorpay = [
     "razorpay>=2.0.2",
 ]
+stripe = [
+    "stripe>=17.2.0",
+]
 
 [tool.mypy]
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
