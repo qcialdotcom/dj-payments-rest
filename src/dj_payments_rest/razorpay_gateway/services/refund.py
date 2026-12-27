@@ -251,7 +251,7 @@ def retry_initiate_refund(
         )
 
         refund.razorpay_refund_id = response.id
-        refund.speed_requested = RefundSpeed.from_razorpay(speed)
+        refund.speed_requested = RefundSpeed.from_razorpay(response.speed_requested)
         refund.speed_processed = RefundSpeed.from_razorpay(response.speed_processed)
         refund.status = {
             "pending": RefundStatus.CREATED,
