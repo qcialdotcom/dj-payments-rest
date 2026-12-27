@@ -26,13 +26,6 @@ class PaymentStatus(models.TextChoices):
 class Payment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
-    user = models.ForeignKey(
-        User,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="payments",
-    )
     snapshot_email = models.EmailField(
         max_length=254,
         help_text="Snapshot of the user's email at the time of transaction.",
@@ -73,9 +66,5 @@ class Payment(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        if self.user and hasattr(self.user, "email"):
-            email = self.user.email
-        else:
-            email = self.snapshot_email
         amount = format_minor_to_major(self.amount_in_minor_unit, self.currency)
-        return f"{self.payment_intent_id} - {email} ({amount})"
+        return f"{self.payment_intent_id} - {self.snapshot_email} ({amount})"

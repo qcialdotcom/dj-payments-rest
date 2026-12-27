@@ -8,7 +8,6 @@ Payment service implementations for the Stripe gateway integration.
 import logging
 
 import stripe
-from django.contrib.auth.models import User
 from django.db import transaction
 
 from ...exceptions import (
@@ -201,13 +200,13 @@ def verify_payment(intent_id: str) -> bool:
 
 
 def create_payment(
-    user: User, amount_in_minor_unit: int, currency: str
+    email: str, amount_in_minor_unit: int, currency: str
 ) -> stripe.PaymentIntent:
     """
     Create a Stripe PaymentIntent and save it in the database.
 
     Args:
-        user (User): The user making the payment. Must have an email.
+        email (str): The payer's email.
         amount_in_minor_unit (int): The amount in the smallest currency unit.
         currency (str): The 3-letter ISO 4217 currency code.
 
@@ -229,20 +228,17 @@ def create_payment(
         intent = create_intent(amount_in_minor_unit, currency)
 
         Payment.objects.create(
-            user=user,
-            snapshot_email=user.email,
+            snapshot_email=email,
             payment_intent_id=intent.id,
             amount_in_minor_unit=amount_in_minor_unit,
             currency=currency.upper(),
         )
 
         logger.info(
-            "Payment created successfully (intent_id=%s, user_id=%s)",
-            intent.id,
-            user.id,
+            "Payment created successfully (intent_id=%s, email=%s)", intent.id, email
         )
 
-    payment_intent_created.send_robust(sender=Payment, user=user, intent_id=intent.id)
+    payment_intent_created.send_robust(sender=Payment, intent_id=intent.id, email=email)
 
     return intent
 
@@ -287,10 +283,14 @@ def update_payment(
         payment.amount_in_minor_unit = amount_in_minor_unit
         payment.currency = currency.upper()
         payment.save()
-        logger.info("Payment updated successfully (intent_id=%s)", intent_id)
+        logger.info(
+            "Payment updated successfully (intent_id=%s, email=%s)",
+            intent_id,
+            payment.snapshot_email,
+        )
 
     payment_intent_updated.send_robust(
-        sender=Payment, user=payment.user, intent_id=intent_id
+        sender=Payment, intent_id=intent_id, email=payment.snapshot_email
     )
 
     return intent
@@ -347,10 +347,14 @@ def complete_payment(intent_id: str) -> bool:
         if payment.status == PaymentStatus.CREATED:
             payment.status = PaymentStatus.PAID
             payment.save()
-            logger.info("Payment marked as paid (intent_id=%s)", intent_id)
+            logger.info(
+                "Payment marked as paid (intent_id=%s, email=%s)",
+                intent_id,
+                payment.snapshot_email,
+            )
 
             payment_intent_successfully_processed.send_robust(
-                sender=Payment, user=payment.user, intent_id=intent_id
+                sender=Payment, intent_id=intent_id, email=payment.snapshot_email
             )
 
             return True
