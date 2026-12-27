@@ -19,7 +19,7 @@
 
 ## 4. Refunds
 
-- Refunds API: https://razorpay.com/docs/api/refunds.md
+- Refunds API: https://razorpay.com/docs/api/refunds
 - Python SDK (Refunds): https://github.com/razorpay/razorpay-python/blob/master/documents/refund.md
 
 ## 5. Webhooks

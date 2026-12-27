@@ -13,9 +13,9 @@
 - **One-time Payments:** Simplified integration for accepting online payments.
 - **Recurring Subscriptions:** Create and manage recurring payment subscriptions.
 - **Multiple Payment Gateways:** A unified integration interface for supported payment providers.
-- **Automated Refunds:** Programmatic refund processing where supported by the payment gateway.
+- **Refunds:** Programmatic refund processing where supported by the payment gateway.
 - **Webhook Handling:** Process payment gateway events and transaction updates.
-- **Django REST Framework Integration:** Designed to work naturally with Django and DRF.
+- **Django as well as Django REST Framework Integration Support:** Designed to work naturally with Django and DRF.
 
 ## Planned Payment Gateways
 
