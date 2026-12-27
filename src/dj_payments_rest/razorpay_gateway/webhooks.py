@@ -273,7 +273,7 @@ class RazorpayWebhookView(View):
                 order.status = OrderStatus.PAID
                 order.save()
                 order_verified_successfully.send_robust(
-                    sender=Order, user=order.user, order_id=order_id
+                    sender=Order, email=order.snapshot_email, order_id=order_id
                 )
 
         return JsonResponse({"message": "Payment captured"}, status=HTTPStatus.OK)
@@ -320,7 +320,7 @@ class RazorpayWebhookView(View):
                 order.status = OrderStatus.FAILED
                 order.save()
                 order_verification_failed.send_robust(
-                    sender=Order, user=order.user, order_id=order_id
+                    sender=Order, email=order.snapshot_email, order_id=order_id
                 )
 
         return JsonResponse({"message": "Payment failed"}, status=HTTPStatus.OK)
@@ -402,7 +402,7 @@ class RazorpayWebhookView(View):
                     )
                     refund_created.send_robust(
                         sender=Refund,
-                        user=order.user,
+                        email=order.snapshot_email,
                         order_id=order.order_id,
                         razorpay_refund_id=razorpay_refund_id,
                     )
@@ -422,7 +422,7 @@ class RazorpayWebhookView(View):
 
                     refund_not_saved.send_robust(
                         sender=RejectedRefund,
-                        user=order.user,
+                        email=order.snapshot_email,
                         order_id=order.order_id,
                         razorpay_refund_id=razorpay_refund_id,
                     )
@@ -465,7 +465,7 @@ class RazorpayWebhookView(View):
                 refund.save()
                 refund_successfully_processed.send_robust(
                     sender=Refund,
-                    user=refund.order.user,
+                    email=refund.order.snapshot_email,
                     order_id=refund.order.order_id,
                     razorpay_refund_id=razorpay_refund_id,
                 )
@@ -512,7 +512,7 @@ class RazorpayWebhookView(View):
                 refund.save()
                 refund_processing_failed.send_robust(
                     sender=Refund,
-                    user=refund.order.user,
+                    email=refund.order.snapshot_email,
                     order_id=refund.order.order_id,
                     razorpay_refund_id=razorpay_refund_id,
                 )
@@ -558,7 +558,7 @@ class RazorpayWebhookView(View):
                 )
                 refund_speed_changed.send_robust(
                     sender=Refund,
-                    user=refund.order.user,
+                    email=refund.order.snapshot_email,
                     order_id=refund.order.order_id,
                     razorpay_refund_id=razorpay_refund_id,
                 )

@@ -195,7 +195,7 @@ def initiate_refund(
 
         refund_created.send_robust(
             sender=Refund,
-            user=order.user,
+            email=order.snapshot_email,
             order_id=order.order_id,
             razorpay_refund_id=refund.razorpay_refund_id,
         )
@@ -262,7 +262,7 @@ def retry_initiate_refund(
 
         refund_created.send_robust(
             sender=Refund,
-            user=refund.order.user,
+            email=refund.order.snapshot_email,
             order_id=refund.order.order_id,
             razorpay_refund_id=refund.razorpay_refund_id,
         )

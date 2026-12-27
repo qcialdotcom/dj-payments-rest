@@ -27,13 +27,6 @@ class OrderStatus(models.TextChoices):
 class Order(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
-    user = models.ForeignKey(
-        User,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="orders",
-    )
     snapshot_email = models.EmailField(
         max_length=254,
         help_text="Snapshot of the user's email at the time of transaction.",
@@ -94,12 +87,8 @@ class Order(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        if self.user and hasattr(self.user, "email"):
-            email = self.user.email
-        else:
-            email = self.snapshot_email
         amount = format_minor_to_major(self.amount_in_minor_unit, self.currency)
-        return f"{self.payment_id} - {email} ({amount})"
+        return f"{self.payment_id} - {self.snapshot_email} ({amount})"
 
 
 class RefundType(models.TextChoices):

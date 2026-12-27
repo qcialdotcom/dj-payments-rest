@@ -8,7 +8,6 @@ Services for creating, verifying, and capturing Razorpay orders and payments.
 import logging
 from typing import Any
 
-from django.contrib.auth.models import User
 from django.db import transaction
 from pydantic import ValidationError as PydanticValidationError
 from razorpay.errors import (
@@ -304,7 +303,7 @@ def verify_payment(
 
 
 def initiate_checkout(
-    user: User,
+    email: str,
     amount_in_minor_unit: int,
     currency: str,
     receipt: str | None = None,
@@ -315,7 +314,7 @@ def initiate_checkout(
     Create a Razorpay order and persist it in the database.
 
     Args:
-        user (User): The user for whom the order is being created.
+        email (str): The email the order is being created for.
         amount_in_minor_unit (int): The payment amount in the smallest currency unit
             (e.g., paise for INR, cents for USD).
         currency (str): The 3-letter ISO 4217 currency code (e.g., "INR", "USD").
@@ -350,8 +349,7 @@ def initiate_checkout(
 
     with transaction.atomic():
         Order.objects.create(
-            user=user,
-            snapshot_email=user.email,
+            snapshot_email=email,
             order_id=razorpay_order.id,
             amount_in_minor_unit=amount_in_minor_unit,
             currency=currency.upper(),
@@ -360,7 +358,7 @@ def initiate_checkout(
             extra_data=extra_data or {},
         )
 
-    order_created.send_robust(sender=Order, user=user, order_id=razorpay_order.id)
+    order_created.send_robust(sender=Order, email=email, order_id=razorpay_order.id)
 
     return RazorpayOrderResponseSchema(
         order_id=razorpay_order.id,
@@ -370,7 +368,6 @@ def initiate_checkout(
 
 
 def complete_checkout(
-    user: User,
     razorpay_order_id: str,
     razorpay_payment_id: str,
     razorpay_signature: str,
@@ -379,15 +376,13 @@ def complete_checkout(
     Verify the Razorpay payment signature and update the transaction status.
 
     Args:
-        user (User): The user for whom the payment is being verified.
         razorpay_order_id (str): The Razorpay order ID.
         razorpay_payment_id (str): The Razorpay payment ID.
         razorpay_signature (str): The Razorpay payment signature.
 
     Returns:
         bool: True if the payment is verified and the order is PAID. False if the
-        order does not exist for this user, verification fails, or the order has
-        been refunded.
+        order does not exist, verification fails, or the order has been refunded.
 
     Raises:
         InvalidPaymentDataError: If the currency code is not supported or if the amount is not valid for the given currency.
@@ -399,7 +394,7 @@ def complete_checkout(
     """
 
     try:
-        order_obj = Order.objects.get(order_id=razorpay_order_id, user=user)
+        order_obj = Order.objects.get(order_id=razorpay_order_id)
     except Order.DoesNotExist:
         return False
 
@@ -419,7 +414,9 @@ def complete_checkout(
                 order_obj.status = OrderStatus.FAILED
                 order_obj.save()
                 order_verification_failed.send_robust(
-                    sender=Order, user=user, order_id=razorpay_order_id
+                    sender=Order,
+                    email=order_obj.snapshot_email,
+                    order_id=razorpay_order_id,
                 )
 
         return False
@@ -442,7 +439,9 @@ def complete_checkout(
 
             if first_completion:
                 order_verified_successfully.send_robust(
-                    sender=Order, user=user, order_id=razorpay_order_id
+                    sender=Order,
+                    email=order_obj.snapshot_email,
+                    order_id=razorpay_order_id,
                 )
 
     return order_obj.status == OrderStatus.PAID

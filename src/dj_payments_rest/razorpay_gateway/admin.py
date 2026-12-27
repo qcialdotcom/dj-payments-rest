@@ -69,7 +69,6 @@ class OrderAdmin(MajorUnitAmountMixin, ReadOnlyModelAdmin):
     search_fields = ("order_id", "payment_id", "snapshot_email", "receipt")
     ordering = ("-created_at",)
     date_hierarchy = "created_at"
-    list_select_related = ("user",)
     list_per_page = 25
 
     def get_readonly_fields(self, request, obj=None):
